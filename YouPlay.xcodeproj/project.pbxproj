@@ -1,0 +1,258 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1B2M2Y8AsgTpgAmY7PhCfBEA /* YouPlayApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B2M2Y8AsgTpgAmY7PhCfBE0 /* YouPlayApp.swift */; };
+		1B2M2Y8AsgTpgAmY7PhCfBEB /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B2M2Y8AsgTpgAmY7PhCfBE1 /* ContentView.swift */; };
+		1B2M2Y8AsgTpgAmY7PhCfBEC /* BrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B2M2Y8AsgTpgAmY7PhCfBE2 /* BrowserView.swift */; };
+		1B2M2Y8AsgTpgAmY7PhCfBED /* AdBlocker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B2M2Y8AsgTpgAmY7PhCfBE3 /* AdBlocker.swift */; };
+		1B2M2Y8AsgTpgAmY7PhCfBEE /* ShortsFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B2M2Y8AsgTpgAmY7PhCfBE4 /* ShortsFilter.swift */; };
+		1B2M2Y8AsgTpgAmY7PhCfBEF /* HistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B2M2Y8AsgTpgAmY7PhCfBE5 /* HistoryStore.swift */; };
+		1B2M2Y8AsgTpgAmY7PhCfBEG /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B2M2Y8AsgTpgAmY7PhCfBE6 /* SettingsStore.swift */; };
+		1B2M2Y8AsgTpgAmY7PhCfBEH /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B2M2Y8AsgTpgAmY7PhCfBE7 /* HistoryView.swift */; };
+		1B2M2Y8AsgTpgAmY7PhCfBEI /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B2M2Y8AsgTpgAmY7PhCfBE8 /* SettingsView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		1B2M2Y8AsgTpgAmY7PhCfPROD /* YouPlay.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YouPlay.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1B2M2Y8AsgTpgAmY7PhCfBE0 /* YouPlayApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouPlayApp.swift; sourceTree = "<group>"; };
+		1B2M2Y8AsgTpgAmY7PhCfBE1 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		1B2M2Y8AsgTpgAmY7PhCfBE2 /* BrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserView.swift; sourceTree = "<group>"; };
+		1B2M2Y8AsgTpgAmY7PhCfBE3 /* AdBlocker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdBlocker.swift; sourceTree = "<group>"; };
+		1B2M2Y8AsgTpgAmY7PhCfBE4 /* ShortsFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortsFilter.swift; sourceTree = "<group>"; };
+		1B2M2Y8AsgTpgAmY7PhCfBE5 /* HistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryStore.swift; sourceTree = "<group>"; };
+		1B2M2Y8AsgTpgAmY7PhCfBE6 /* SettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStore.swift; sourceTree = "<group>"; };
+		1B2M2Y8AsgTpgAmY7PhCfBE7 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
+		1B2M2Y8AsgTpgAmY7PhCfBE8 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		1B2M2Y8AsgTpgAmY7PhCfINFO /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		1B2M2Y8AsgTpgAmY7PhCfFW /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		1B2M2Y8AsgTpgAmY7PhCfMAIN = {
+			isa = PBXGroup;
+			children = (
+				1B2M2Y8AsgTpgAmY7PhCfSRC /* YouPlay */,
+				1B2M2Y8AsgTpgAmY7PhCfPRD /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1B2M2Y8AsgTpgAmY7PhCfPRD /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				1B2M2Y8AsgTpgAmY7PhCfPROD /* YouPlay.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		1B2M2Y8AsgTpgAmY7PhCfSRC /* YouPlay */ = {
+			isa = PBXGroup;
+			children = (
+				1B2M2Y8AsgTpgAmY7PhCfBE0 /* YouPlayApp.swift */,
+				1B2M2Y8AsgTpgAmY7PhCfBE1 /* ContentView.swift */,
+				1B2M2Y8AsgTpgAmY7PhCfBE2 /* BrowserView.swift */,
+				1B2M2Y8AsgTpgAmY7PhCfBE3 /* AdBlocker.swift */,
+				1B2M2Y8AsgTpgAmY7PhCfBE4 /* ShortsFilter.swift */,
+				1B2M2Y8AsgTpgAmY7PhCfBE5 /* HistoryStore.swift */,
+				1B2M2Y8AsgTpgAmY7PhCfBE6 /* SettingsStore.swift */,
+				1B2M2Y8AsgTpgAmY7PhCfBE7 /* HistoryView.swift */,
+				1B2M2Y8AsgTpgAmY7PhCfBE8 /* SettingsView.swift */,
+				1B2M2Y8AsgTpgAmY7PhCfINFO /* Info.plist */,
+			);
+			path = YouPlay;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0EB14C72D1975BC5954BE13E /* YouPlay */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1B2M2Y8AsgTpgAmY7PhCfTCL /* Build configuration list for PBXNativeTarget "YouPlay" */;
+			buildPhases = (
+				1B2M2Y8AsgTpgAmY7PhCfSRC2 /* Sources */,
+				1B2M2Y8AsgTpgAmY7PhCfFW /* Frameworks */,
+				1B2M2Y8AsgTpgAmY7PhCfRES /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = YouPlay;
+			productName = YouPlay;
+			productReference = 1B2M2Y8AsgTpgAmY7PhCfPROD /* YouPlay.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		1B2M2Y8AsgTpgAmY7PhCfPROJ /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					0EB14C72D1975BC5954BE13E = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = 1B2M2Y8AsgTpgAmY7PhCfPCL /* Build configuration list for PBXProject "YouPlay" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 1B2M2Y8AsgTpgAmY7PhCfMAIN;
+			productRefGroup = 1B2M2Y8AsgTpgAmY7PhCfPRD /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0EB14C72D1975BC5954BE13E /* YouPlay */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		1B2M2Y8AsgTpgAmY7PhCfRES /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		1B2M2Y8AsgTpgAmY7PhCfSRC2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1B2M2Y8AsgTpgAmY7PhCfBEA /* YouPlayApp.swift in Sources */,
+				1B2M2Y8AsgTpgAmY7PhCfBEB /* ContentView.swift in Sources */,
+				1B2M2Y8AsgTpgAmY7PhCfBEC /* BrowserView.swift in Sources */,
+				1B2M2Y8AsgTpgAmY7PhCfBED /* AdBlocker.swift in Sources */,
+				1B2M2Y8AsgTpgAmY7PhCfBEE /* ShortsFilter.swift in Sources */,
+				1B2M2Y8AsgTpgAmY7PhCfBEF /* HistoryStore.swift in Sources */,
+				1B2M2Y8AsgTpgAmY7PhCfBEG /* SettingsStore.swift in Sources */,
+				1B2M2Y8AsgTpgAmY7PhCfBEH /* HistoryView.swift in Sources */,
+				1B2M2Y8AsgTpgAmY7PhCfBEI /* SettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		1B2M2Y8AsgTpgAmY7PhCfPDB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		1B2M2Y8AsgTpgAmY7PhCfPRE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		1B2M2Y8AsgTpgAmY7PhCfTDB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = YouPlay/Info.plist;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.youplay.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		1B2M2Y8AsgTpgAmY7PhCfTRE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = YouPlay/Info.plist;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.youplay.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1B2M2Y8AsgTpgAmY7PhCfPCL /* Build configuration list for PBXProject "YouPlay" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1B2M2Y8AsgTpgAmY7PhCfPDB /* Debug */,
+				1B2M2Y8AsgTpgAmY7PhCfPRE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1B2M2Y8AsgTpgAmY7PhCfTCL /* Build configuration list for PBXNativeTarget "YouPlay" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1B2M2Y8AsgTpgAmY7PhCfTDB /* Debug */,
+				1B2M2Y8AsgTpgAmY7PhCfTRE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 1B2M2Y8AsgTpgAmY7PhCfPROJ /* Project object */;
+}

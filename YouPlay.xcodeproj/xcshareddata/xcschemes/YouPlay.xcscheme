@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "9B57D0F1A9C6845C7C7A4777"
+               BlueprintIdentifier = "0EB14C72D1975BC5954BE13E"
                BuildableName = "YouPlay.app"
                BlueprintName = "YouPlay"
                ReferencedContainer = "container:YouPlay.xcodeproj">
@@ -36,7 +36,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "9B57D0F1A9C6845C7C7A4777"
+            BlueprintIdentifier = "0EB14C72D1975BC5954BE13E"
             BuildableName = "YouPlay.app"
             BlueprintName = "YouPlay"
             ReferencedContainer = "container:YouPlay.xcodeproj">
