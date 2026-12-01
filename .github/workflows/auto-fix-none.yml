@@ -28,6 +28,7 @@ jobs:
         id: build
         run: |
           set +e
+          set -o pipefail
           xcodebuild \
             -project YouPlay.xcodeproj \
             -scheme YouPlay \
@@ -38,7 +39,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             build 2>&1 | tee build.log
-          echo "exitcode=$?" >> $GITHUB_OUTPUT
+          echo "exitcode=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
 
       - name: Apply compiler-guided .none -> [] fixes
         if: steps.build.outputs.exitcode != '0'
@@ -76,19 +77,21 @@ jobs:
               print(f'Fixed {p}:{line}: {s.strip()} -> {lines[line - 1].strip()}')
 
           print(f'Total fixes applied: {changed}')
+          if changed == 0:
+              raise SystemExit('No fixes could be applied - failing so the problem is visible')
           EOF
 
       - name: Commit and push fixes
-        id: push
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
+          git rm --cached build.log 2>/dev/null || true
+          rm -f build.log
+          echo "build.log" >> .gitignore
           git add -A
           if git diff --cached --quiet; then
             echo "No changes to push"
-            echo "pushed=false" >> $GITHUB_OUTPUT
           else
             git commit -m "Auto-fix: replace unavailable .none with [] for empty option sets (compiler-guided)"
             git push origin HEAD:main
-            echo "pushed=true" >> $GITHUB_OUTPUT
           fi
