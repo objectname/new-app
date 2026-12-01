@@ -1,0 +1,179 @@
+Command line invocation:
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/xcodebuild -project YouPlay.xcodeproj -scheme YouPlay -configuration Release -destination generic/platform=iOS -archivePath build/YouPlay.xcarchive CODE_SIGN_IDENTITY= CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build
+
+Build settings from command line:
+    CODE_SIGN_IDENTITY = 
+    CODE_SIGNING_ALLOWED = NO
+    CODE_SIGNING_REQUIRED = NO
+
+note: Using codesigning identity override: 
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (1 target)
+    Target 'YouPlay' in project 'YouPlay' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 0f1bbc1d2ef608c120cc7c5e284b4c66
+Build description path: /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/XCBuildData/0f1bbc1d2ef608c120cc7c5e284b4c66.xcbuilddata
+ClangStatCache /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache
+    cd /Users/runner/work/new-app/new-app/YouPlay.xcodeproj
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -o /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Products
+    cd /Users/runner/work/new-app/new-app/YouPlay.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Products
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex
+    cd /Users/runner/work/new-app/new-app/YouPlay.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay-ae378cf7e30cd2e8724f5207d60a809b-VFS-iphoneos/all-product-headers.yaml
+    cd /Users/runner/work/new-app/new-app/YouPlay.xcodeproj
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay-ae378cf7e30cd2e8724f5207d60a809b-VFS-iphoneos/all-product-headers.yaml
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Products/Release-iphoneos
+    cd /Users/runner/work/new-app/new-app/YouPlay.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Products/Release-iphoneos
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos
+    cd /Users/runner/work/new-app/new-app/YouPlay.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay.hmap (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay.DependencyStaticMetadataFileList (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay.DependencyMetadataFileList (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-project-headers.hmap (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-own-target-headers.hmap (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-generated-files.hmap (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-all-target-headers.hmap (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-all-non-framework-target-headers.hmap (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlay_const_extract_protocols.json (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlay_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlay.SwiftFileList (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlay.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlay.SwiftConstValuesFileList (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlay.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlay.LinkFileList (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlay.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlay-OutputFileMap.json (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlay-OutputFileMap.json
+
+MkDir /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Products/Release-iphoneos/YouPlay.app (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    /bin/mkdir -p /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Products/Release-iphoneos/YouPlay.app
+
+ProcessInfoPlistFile /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Products/Release-iphoneos/YouPlay.app/Info.plist /Users/runner/work/new-app/new-app/YouPlay/Info.plist (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    builtin-infoPlistUtility /Users/runner/work/new-app/new-app/YouPlay/Info.plist -producttype com.apple.product-type.application -genpkginfo /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Products/Release-iphoneos/YouPlay.app/PkgInfo -expandbuildsettings -format binary -platform iphoneos -requiredArchitecture arm64 -o /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Products/Release-iphoneos/YouPlay.app/Info.plist
+
+SwiftDriver YouPlay normal arm64 com.apple.xcode.tools.swift.compiler (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    builtin-SwiftDriver -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name YouPlay -O -enforce-exclusivity\=checked @/Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlay.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -target arm64-apple-ios16.0 -g -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -swift-version 5 -I /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Products/Release-iphoneos -F /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Products/Release-iphoneos -emit-localized-strings -emit-localized-strings-path /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64 -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache -output-file-map /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlay-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlay.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlay_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-generated-files.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-own-target-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-project-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Products/Release-iphoneos/include -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/DerivedSources/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlay-Swift.h -working-directory /Users/runner/work/new-app/new-app -experimental-emit-module-separately -disable-cmo
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ YouPlay (in target 'YouPlay' from project 'YouPlay')
+
+EmitSwiftModule normal arm64 (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    
+
+SwiftCompile normal arm64 Compiling\ SettingsStore.swift,\ HistoryView.swift,\ SettingsView.swift /Users/runner/work/new-app/new-app/YouPlay/SettingsStore.swift /Users/runner/work/new-app/new-app/YouPlay/HistoryView.swift /Users/runner/work/new-app/new-app/YouPlay/SettingsView.swift (in target 'YouPlay' from project 'YouPlay')
+
+SwiftCompile normal arm64 /Users/runner/work/new-app/new-app/YouPlay/SettingsStore.swift (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/new-app/new-app/YouPlay/HistoryView.swift (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/new-app/new-app/YouPlay/SettingsView.swift (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    
+
+SwiftCompile normal arm64 Compiling\ YouPlayApp.swift,\ ContentView.swift,\ BrowserView.swift /Users/runner/work/new-app/new-app/YouPlay/YouPlayApp.swift /Users/runner/work/new-app/new-app/YouPlay/ContentView.swift /Users/runner/work/new-app/new-app/YouPlay/BrowserView.swift (in target 'YouPlay' from project 'YouPlay')
+Failed frontend command:
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/runner/work/new-app/new-app/YouPlay/YouPlayApp.swift -primary-file /Users/runner/work/new-app/new-app/YouPlay/ContentView.swift -primary-file /Users/runner/work/new-app/new-app/YouPlay/BrowserView.swift /Users/runner/work/new-app/new-app/YouPlay/AdBlocker.swift /Users/runner/work/new-app/new-app/YouPlay/ShortsFilter.swift /Users/runner/work/new-app/new-app/YouPlay/HistoryStore.swift /Users/runner/work/new-app/new-app/YouPlay/SettingsStore.swift /Users/runner/work/new-app/new-app/YouPlay/HistoryView.swift /Users/runner/work/new-app/new-app/YouPlay/SettingsView.swift -supplementary-output-file-map /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/supplementaryOutputs-1 -emit-localized-strings -emit-localized-strings-path /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64 -target arm64-apple-ios16.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -I /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Products/Release-iphoneos -F /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Products/Release-iphoneos -no-color-diagnostics -g -debug-info-format\=dwarf -dwarf-version\=4 -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -swift-version 5 -enforce-exclusivity\=checked -O -serialize-debugging-options -const-gather-protocols-file /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlay_const_extract_protocols.json -enable-experimental-feature DebugDescriptionMacro -enable-bare-slash-regex -empty-abi-descriptor -validate-clang-modules-once -clang-build-session-file /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -working-directory -Xcc /Users/runner/work/new-app/new-app -resource-dir /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift -file-compilation-dir /Users/runner/work/new-app/new-app -Xcc -ivfsstatcache -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/swift-overrides.hmap -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-generated-files.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-own-target-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/YouPlay-project-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Products/Release-iphoneos/include -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/DerivedSources/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/DerivedSources -module-name YouPlay -frontend-parseable-output -disable-clang-spi -target-sdk-version 18.5 -target-sdk-name iphoneos18.5 -external-plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/lib/swift/host/plugins\#/Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/bin/swift-plugin-server -external-plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/local/lib/swift/host/plugins\#/Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/bin/swift-plugin-server -in-process-plugin-server-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/libSwiftInProcPluginServer.dylib -plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins -plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/local/lib/swift/host/plugins -o /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlayApp.o -o /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/ContentView.o -o /Users/runner/Library/Developer/Xcode/DerivedData/YouPlay-cfpbtbcsidjvgygmunjcmuhdelpe/Build/Intermediates.noindex/YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/BrowserView.o -index-unit-output-path /YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/YouPlayApp.o -index-unit-output-path /YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/ContentView.o -index-unit-output-path /YouPlay.build/Release-iphoneos/YouPlay.build/Objects-normal/arm64/BrowserView.o
+
+SwiftCompile normal arm64 /Users/runner/work/new-app/new-app/YouPlay/YouPlayApp.swift (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/new-app/new-app/YouPlay/ContentView.swift (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/new-app/new-app/YouPlay/BrowserView.swift (in target 'YouPlay' from project 'YouPlay')
+    cd /Users/runner/work/new-app/new-app
+    
+/Users/runner/work/new-app/new-app/YouPlay/BrowserView.swift:119:60: error: 'none' is unavailable: use [] to construct an empty option set
+        config.mediaTypesRequiringUserActionForPlayback = .none
+                                                           ^~~~
+WebKit.WKAudiovisualMediaTypes.none:3:21: note: 'none' has been explicitly marked unavailable here
+  public static var none: WKAudiovisualMediaTypes { get }}
+                    ^
+
+SwiftCompile normal arm64 Compiling\ AdBlocker.swift,\ ShortsFilter.swift,\ HistoryStore.swift /Users/runner/work/new-app/new-app/YouPlay/AdBlocker.swift /Users/runner/work/new-app/new-app/YouPlay/ShortsFilter.swift /Users/runner/work/new-app/new-app/YouPlay/HistoryStore.swift (in target 'YouPlay' from project 'YouPlay')
+Command SwiftCompile failed with a nonzero exit code
+
+note: Disabling previews because SWIFT_VERSION is set and SWIFT_OPTIMIZATION_LEVEL=-O, expected -Onone (in target 'YouPlay' from project 'YouPlay')
+** BUILD FAILED **
+
+
+The following build commands failed:
+	SwiftCompile normal arm64 Compiling\ YouPlayApp.swift,\ ContentView.swift,\ BrowserView.swift /Users/runner/work/new-app/new-app/YouPlay/YouPlayApp.swift /Users/runner/work/new-app/new-app/YouPlay/ContentView.swift /Users/runner/work/new-app/new-app/YouPlay/BrowserView.swift (in target 'YouPlay' from project 'YouPlay')
+	SwiftCompile normal arm64 /Users/runner/work/new-app/new-app/YouPlay/BrowserView.swift (in target 'YouPlay' from project 'YouPlay')
+	SwiftCompile normal arm64 Compiling\ AdBlocker.swift,\ ShortsFilter.swift,\ HistoryStore.swift /Users/runner/work/new-app/new-app/YouPlay/AdBlocker.swift /Users/runner/work/new-app/new-app/YouPlay/ShortsFilter.swift /Users/runner/work/new-app/new-app/YouPlay/HistoryStore.swift (in target 'YouPlay' from project 'YouPlay')
+	Building project YouPlay with scheme YouPlay and configuration Release
+(4 failures)
