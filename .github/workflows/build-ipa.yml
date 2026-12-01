@@ -108,14 +108,13 @@ jobs:
           TITLE="Build failed (run ${{ github.run_id }}) - auto-filed by workflow"
           ERRORS="(no build.log captured - failure happened before the build step)"
           if [ -f build.log ]; then
-            EXTRACT=$(grep -E "error:|fatal:|\*\* BUILD FAILED \*\*" build.log | tail -30)
+            EXTRACT=$(grep -E "error:|fatal:|BUILD FAILED" build.log | tail -30)
             if [ -n "$EXTRACT" ]; then
               ERRORS="$EXTRACT"
             else
-              ERRORS="(no explicit error lines found - see last 40 lines below)"
-              ERRORS="$ERRORS
-$(tail -40 build.log)"
+              LAST=$(tail -40 build.log)
+              ERRORS=$(printf '%s\n%s' "(no explicit error lines - last 40 log lines:)" "$LAST")
             fi
           fi
-          BODY=$(printf 'The Build Unsigned IPA workflow failed and needs a fix.\n\nRun log: %s\nTrigger: %s\nCommit: %s\n\nError lines from build.log:\n```\n%s\n```\n\nNext step: identify the root cause from the errors above and push a fix to main.' "$RUN_URL" "$TRIGGER" "$SHA" "$ERRORS")
+          BODY=$(printf 'The Build Unsigned IPA workflow failed and needs a fix.\n\nRun log: %s\nTrigger: %s\nCommit: %s\n\nError lines from build.log:\n%s\n\nNext step: identify the root cause from the errors above and push a fix to main.' "$RUN_URL" "$TRIGGER" "$SHA" "$ERRORS")
           gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$BODY"
