@@ -4,9 +4,19 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      force:
+        description: 'Build even if an IPA already exists for today'
+        required: false
+        default: 'false'
+        type: string
   schedule:
     # 1:00-6:00 am Hong Kong time (17-22 UTC previous day)
     - cron: "0 17-22 * * *"
+
+permissions:
+  contents: read
+  issues: write
 
 concurrency:
   group: build-ipa
@@ -18,7 +28,29 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     steps:
+      - name: Skip if an IPA was already built today
+        id: skip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TODAY=$(date -u +%Y-%m-%d)
+          COUNT=$(gh api "repos/${{ github.repository }}/actions/artifacts" --paginate \
+            --jq "[.artifacts[] | select(.name==\"youplay-unsigned-ipa\" and (.created_at | startswith(\"$TODAY\")))] | length" 2>/dev/null || echo 0)
+          COUNT=$(echo "$COUNT" | tr -d '[:space:]')
+          FORCE="${{ github.event.inputs.force || 'false' }}"
+          if [ "$FORCE" = "true" ]; then
+            echo "Force build requested - skipping the daily-artifact check"
+            echo "skip=false" >> $GITHUB_OUTPUT
+          elif [ "$COUNT" -gt 0 ] 2>/dev/null; then
+            echo "An IPA artifact was already created today ($COUNT found). Skipping build."
+            echo "skip=true" >> $GITHUB_OUTPUT
+          else
+            echo "No IPA artifact for today yet - proceeding with build"
+            echo "skip=false" >> $GITHUB_OUTPUT
+          fi
+
       - name: Wait for commit replication
+        if: steps.skip.outputs.skip != 'true'
         run: |
           for i in 1 2 3 4 5 6; do
             if git ls-remote https://github.com/${{ github.repository }} refs/heads/main > /dev/null 2>&1; then
@@ -31,15 +63,18 @@ jobs:
           echo "Remote still unreachable, continuing anyway"
 
       - name: Checkout main branch
+        if: steps.skip.outputs.skip != 'true'
         uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0
 
       - name: Show Xcode version
+        if: steps.skip.outputs.skip != 'true'
         run: xcodebuild -version
 
       - name: Build archive (unsigned)
+        if: steps.skip.outputs.skip != 'true'
         run: |
           xcodebuild \
             -project YouPlay.xcodeproj \
@@ -53,6 +88,7 @@ jobs:
             archive
 
       - name: Package unsigned IPA
+        if: steps.skip.outputs.skip != 'true'
         run: |
           mkdir -p build/Payload
           cp -r build/YouPlay.xcarchive/Products/Applications/*.app build/Payload/
@@ -60,7 +96,24 @@ jobs:
           zip -r youplay-unsigned.ipa Payload
 
       - name: Upload IPA artifact
+        if: steps.skip.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: youplay-unsigned-ipa
           path: build/youplay-unsigned.ipa
+
+      - name: Report failure and hand off to Copilot agent
+        if: failure() && steps.skip.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BODY="The Build Unsigned IPA workflow failed and needs a fix.\n\nRun log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\nTrigger: ${{ github.event_name }} ${{ github.event.schedule }}\nCommit: ${{ github.sha }}\n\n@copilot Please read the failing step in the run log, identify the root cause, and push a fix to main."
+          gh issue create \
+            --repo "${{ github.repository }}" \
+            --title "Build failed (run ${{ github.run_id }}) - auto-filed by workflow" \
+            --body "$BODY" \
+            --assignee "copilot" \
+          || gh issue create \
+            --repo "${{ github.repository }}" \
+            --title "Build failed (run ${{ github.run_id }}) - auto-filed by workflow" \
+            --body "$BODY"
