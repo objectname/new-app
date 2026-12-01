@@ -1,0 +1,94 @@
+name: Auto-fix 'none' option-set errors
+
+on:
+  push:
+    paths:
+      - '.github/workflows/auto-fix-none.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-fix-none
+  cancel-in-progress: true
+
+jobs:
+  fix:
+    name: Fix .none errors and push
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Clone repository
+        run: |
+          git clone "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
+          git log -1 --oneline
+
+      - name: Build and capture errors
+        id: build
+        run: |
+          set +e
+          xcodebuild \
+            -project YouPlay.xcodeproj \
+            -scheme YouPlay \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/YouPlay.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee build.log
+          echo "exitcode=$?" >> $GITHUB_OUTPUT
+
+      - name: Apply compiler-guided .none -> [] fixes
+        if: steps.build.outputs.exitcode != '0'
+        run: |
+          python3 - <<'EOF'
+          import re
+
+          log = open('build.log', encoding='utf-8', errors='replace').read()
+          pat = re.compile(r"^(\S+?):(\d+):(\d+): error: 'none' is unavailable", re.M)
+          fixes = {}
+          for m in pat.finditer(log):
+              fixes.setdefault((m.group(1), int(m.group(2))), int(m.group(3)))
+
+          if not fixes:
+              print('No .none errors found in log - nothing to fix')
+              raise SystemExit(0)
+
+          changed = 0
+          for (path, line), col in sorted(fixes.items()):
+              p = path.split('/new-app/')[-1]
+              try:
+                  src = open(p, encoding='utf-8').read()
+              except FileNotFoundError:
+                  print(f'Skip {p}: file not found'); continue
+              lines = src.split('\n')
+              s = lines[line - 1]
+              idx = s.find('.none', max(0, col - 2))
+              if idx == -1:
+                  idx = s.find('.none')
+              if idx == -1:
+                  print(f'Skip {p}:{line}: .none not found on line'); continue
+              lines[line - 1] = s[:idx] + '[]' + s[idx + 5:]
+              open(p, 'w', encoding='utf-8').write('\n'.join(lines))
+              changed += 1
+              print(f'Fixed {p}:{line}: {s.strip()} -> {lines[line - 1].strip()}')
+
+          print(f'Total fixes applied: {changed}')
+          EOF
+
+      - name: Commit and push fixes
+        id: push
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to push"
+            echo "pushed=false" >> $GITHUB_OUTPUT
+          else
+            git commit -m "Auto-fix: replace unavailable .none with [] for empty option sets (compiler-guided)"
+            git push origin HEAD:main
+            echo "pushed=true" >> $GITHUB_OUTPUT
+          fi
