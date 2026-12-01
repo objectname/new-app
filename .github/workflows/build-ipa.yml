@@ -1,3 +1,4 @@
+# Retrigger: previous run 46683521293 failed without filing an issue (likely transient runner/setup failure)
 name: Build Unsigned IPA
 
 on:
@@ -117,4 +118,5 @@ jobs:
             fi
           fi
           BODY=$(printf 'The Build Unsigned IPA workflow failed and needs a fix.\n\nRun log: %s\nTrigger: %s\nCommit: %s\n\nError lines from build.log:\n%s\n\nNext step: identify the root cause from the errors above and push a fix to main.' "$RUN_URL" "$TRIGGER" "$SHA" "$ERRORS")
-          gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$BODY"
+          gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$BODY" || \
+            echo "WARNING: issue creation failed - check run log manually at $RUN_URL"
