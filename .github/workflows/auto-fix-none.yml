@@ -1,3 +1,4 @@
+# Retrigger: previous auto-fix run stuck queued
 name: Auto-fix 'none' option-set errors
 
 on:
