@@ -49,7 +49,7 @@ jobs:
             echo "skip=false" >> $GITHUB_OUTPUT
           fi
 
-      - name: Clone repository (negotiates SHA-1/SHA-256 automatically)
+      - name: Clone repository
         if: steps.skip.outputs.skip != 'true'
         run: |
           git clone "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
@@ -71,7 +71,8 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
-            archive
+            archive 2>&1 | tee build.log
+          exit ${PIPESTATUS[0]}
 
       - name: Package unsigned IPA
         if: steps.skip.outputs.skip != 'true'
@@ -88,18 +89,30 @@ jobs:
           name: youplay-unsigned-ipa
           path: build/youplay-unsigned.ipa
 
-      - name: Report failure and hand off to Copilot agent
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+
+      - name: Report failure
         if: failure() && steps.skip.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TRIGGER: ${{ github.event_name }} ${{ github.event.schedule }}
+          SHA: ${{ github.sha }}
         run: |
-          BODY="The Build Unsigned IPA workflow failed and needs a fix.\n\nRun log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\nTrigger: ${{ github.event_name }} ${{ github.event.schedule }}\nCommit: ${{ github.sha }}\n\n@copilot Please read the failing step in the run log, identify the root cause, and push a fix to main."
+          TITLE="Build failed (run ${{ github.run_id }}) - auto-filed by workflow"
           gh issue create \
             --repo "${{ github.repository }}" \
-            --title "Build failed (run ${{ github.run_id }}) - auto-filed by workflow" \
-            --body "$BODY" \
-            --assignee "copilot" \
-          || gh issue create \
-            --repo "${{ github.repository }}" \
-            --title "Build failed (run ${{ github.run_id }}) - auto-filed by workflow" \
-            --body "$BODY"
+            --title "$TITLE" \
+            --body "The Build Unsigned IPA workflow failed and needs a fix.
+
+Run log: $RUN_URL
+Trigger: $TRIGGER
+Commit: $SHA
+
+Next step: read the failing step in the run log, identify the root cause, and push a fix to main."
