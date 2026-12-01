@@ -62,6 +62,7 @@ jobs:
       - name: Build archive (unsigned)
         if: steps.skip.outputs.skip != 'true'
         run: |
+          set -o pipefail
           xcodebuild \
             -project YouPlay.xcodeproj \
             -scheme YouPlay \
@@ -72,7 +73,6 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             archive 2>&1 | tee build.log
-          exit ${PIPESTATUS[0]}
 
       - name: Package unsigned IPA
         if: steps.skip.outputs.skip != 'true'
@@ -97,8 +97,8 @@ jobs:
           path: build.log
           if-no-files-found: ignore
 
-      - name: Report failure
-        if: failure() && steps.skip.outputs.skip != 'true'
+      - name: Report failure with error details
+        if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -106,5 +106,16 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           TITLE="Build failed (run ${{ github.run_id }}) - auto-filed by workflow"
-          BODY=$(printf 'The Build Unsigned IPA workflow failed and needs a fix.\n\nRun log: %s\nTrigger: %s\nCommit: %s\n\nNext step: read the failing step in the run log, identify the root cause, and push a fix to main.' "$RUN_URL" "$TRIGGER" "$SHA")
+          ERRORS="(no build.log captured - failure happened before the build step)"
+          if [ -f build.log ]; then
+            EXTRACT=$(grep -E "error:|fatal:|\*\* BUILD FAILED \*\*" build.log | tail -30)
+            if [ -n "$EXTRACT" ]; then
+              ERRORS="$EXTRACT"
+            else
+              ERRORS="(no explicit error lines found - see last 40 lines below)"
+              ERRORS="$ERRORS
+$(tail -40 build.log)"
+            fi
+          fi
+          BODY=$(printf 'The Build Unsigned IPA workflow failed and needs a fix.\n\nRun log: %s\nTrigger: %s\nCommit: %s\n\nError lines from build.log:\n```\n%s\n```\n\nNext step: identify the root cause from the errors above and push a fix to main.' "$RUN_URL" "$TRIGGER" "$SHA" "$ERRORS")
           gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$BODY"
