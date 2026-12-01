@@ -1,44 +1,66 @@
 name: Build Unsigned IPA
+
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
+  schedule:
+    # 1:00-6:00 am Hong Kong time (17-22 UTC previous day)
+    - cron: "0 17-22 * * *"
+
+concurrency:
+  group: build-ipa
+  cancel-in-progress: true
 
 jobs:
   build:
-    runs-on: macos-latest
+    name: Build Unsigned IPA
+    runs-on: macos-15
+    timeout-minutes: 30
     steps:
-      - name: Checkout
+      - name: Wait for commit replication
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if git ls-remote https://github.com/${{ github.repository }} refs/heads/main > /dev/null 2>&1; then
+              echo "Remote reachable on attempt $i"
+              exit 0
+            fi
+            echo "Attempt $i failed, waiting 20s..."
+            sleep 20
+          done
+          echo "Remote still unreachable, continuing anyway"
+
+      - name: Checkout main branch
         uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0
 
-      - name: Wait for repository to be fetchable
-        run: |
-          for i in 1 2 3 4 5 6; do
-            if git ls-remote origin refs/heads/main | grep -q main; then
-              echo "Repository is fetchable"
-              break
-            fi
-            echo "Not fetchable yet, retry $i/6..."
-            sleep 20
-          done
+      - name: Show Xcode version
+        run: xcodebuild -version
 
-      - name: Build archive
+      - name: Build archive (unsigned)
         run: |
-          xcodebuild -project YouPlay.xcodeproj \
+          xcodebuild \
+            -project YouPlay.xcodeproj \
             -scheme YouPlay \
             -configuration Release \
-            -archivePath YouPlay.xcarchive \
-            archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+            -destination 'generic/platform=iOS' \
+            -archivePath build/YouPlay.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
 
-      - name: Export unsigned IPA
+      - name: Package unsigned IPA
         run: |
-          mkdir -p Payload
-          cp -r YouPlay.xcarchive/Products/Applications/YouPlay.app Payload/
+          mkdir -p build/Payload
+          cp -r build/YouPlay.xcarchive/Products/Applications/*.app build/Payload/
+          cd build
           zip -r youplay-unsigned.ipa Payload
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: youplay-unsigned-ipa
-          path: youplay-unsigned.ipa
+          path: build/youplay-unsigned.ipa
