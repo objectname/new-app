@@ -4,13 +4,10 @@ import WebKit
 struct BrowserView: View {
     @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var history: HistoryStore
-
     @State private var urlText = ""
     @State private var isLoading = false
     @State private var blockedMessage: String?
-
-    private var webView: WKWebView { coordinator.webView }
-
+    @State private var webView: WKWebView?
     @StateObject private var coordinator = WebViewCoordinator()
 
     var body: some View {
@@ -19,32 +16,34 @@ struct BrowserView: View {
                 TextField("Paste a video link or search term", text: $urlText)
                     .textFieldStyle(.roundedBorder)
                     .submitLabel(.go)
-                    .onSubmit { go() }
-
+                    .onSubmit(go)
                 Button(action: go) {
                     Image(systemName: "arrow.right.circle.fill")
                         .font(.title2)
                 }
                 .disabled(urlText.isEmpty)
-
-                Button(action: { webView.goBack() }) {
+                Button(action: { coordinator.webView.goBack() }) {
                     Image(systemName: "chevron.left")
                 }
-                .disabled(!webView.canGoBack)
+                .disabled(!(webView?.canGoBack ?? false))
             }
             .padding(.horizontal)
             .padding(.vertical, 8)
 
-            if isLoading { ProgressView().progressViewStyle(.linear) }
+            if isLoading {
+                ProgressView().progressViewStyle(.linear)
+            }
 
-            WebViewRepresentable(coordinator: coordinator,
-                                 onBlocked: { message in blockedMessage = message })
-                .ignoresSafeArea(edges: .bottom)
+            WebViewRepresentable(coordinator: coordinator, onBlocked: { message in
+                blockedMessage = message
+            })
+            .ignoresSafeArea(edges: .bottom)
 
+            // PiP button works for direct video files
             Button(action: enterPiP) {
                 Label("Picture-in-Picture", systemImage: "rectangle.on.rectangle")
-                    .frame(maxWidth: .infinity)
             }
+            .frame(maxWidth: .infinity)
             .buttonStyle(.borderedProminent)
             .padding(.bottom, 4)
         }
@@ -59,11 +58,9 @@ struct BrowserView: View {
         }
         .onAppear {
             if settings.adBlockEnabled {
-                AdBlocker.install(in: webView)
+                AdBlocker.install(in: coordinator.webView)
             }
-            if webView.url == nil {
-                loadHome()
-            }
+            if webView?.url == nil { loadHome() }
         }
     }
 
@@ -71,65 +68,74 @@ struct BrowserView: View {
         let raw = urlText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !raw.isEmpty else { return }
 
-        if let url = URL(string: raw), url.scheme != nil, ShortsFilter.isShortReel(url) {
-            if settings.shortsBlocked {
-                blockedMessage = "Shorts and reels are blocked — full-length videos only."
-                urlText = ""
-                return
-            }
+        // Shorts/reels gate
+        if let url = URL(string: raw), ShortsFilter.isShortReel(url),
+           settings.shortsBlocked {
+            blockedMessage = "Shorts and reels are blocked — full-length videos only."
+            urlText = ""
+            return
         }
 
         var target: URL?
         if let url = URL(string: raw), url.scheme != nil {
             target = url
         } else {
-            var comps = URLComponents(string: "https://www.youtube.com/results")
-            comps?.queryItems = [URLQueryItem(name: "search_query", value: raw)]
-            target = comps?.url
+            // Treat input as a search query
+            var comps = URLComponents(string: "https://www.youtube.com/results")!
+            comps.queryItems = [URLQueryItem(name: "search_query", value: raw)]
+            target = comps.url
         }
-
         guard let target = target else { return }
-        let cleaned = settings.adBlockEnabled ? (AdBlocker.cleanVideoURL(target) ?? target) : target
-        webView.load(URLRequest(url: cleaned))
+
+        let cleaned = settings.adBlockEnabled
+            ? (AdBlocker.cleanVideoURL(target) ?? target)
+            : target
+        webView?.load(URLRequest(url: cleaned))
         urlText = ""
     }
 
     private func loadHome() {
         if let url = URL(string: "https://www.youtube.com") {
-            webView.load(URLRequest(url: url))
+            webView?.load(URLRequest(url: url))
         }
     }
 
     private func enterPiP() {
-        webView.evaluateJavaScript("document.querySelector('video')?.requestPictureInPicture?.()")
+        webView?.evaluateJavaScript(
+            "document.querySelector('video')?.requestPictureInPicture?.()",
+            completionHandler: nil
+        )
     }
 }
 
+// MARK: - WebView plumbing
 final class WebViewCoordinator: NSObject, WKNavigationDelegate, ObservableObject {
-    let webView: WKWebView = {
+    let webView: WKWebView
+    var onBlocked: ((String) -> Void)?
+
+    init() {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
-        config.mediaTypesRequiringUserActionBeforePlayback = []
-        config.websiteDataStore = .nonPersistent()
-        return WKWebView(frame: .zero, configuration: config)
-    }()
-
-    var onBlocked: ((String) -> Void)?
+        // FIX: correct API name (was mediaTypesRequiringUserActionBeforePlayback)
+        config.mediaTypesRequiringUserActionForPlayback = .none
+        config.websiteDataStore = .nonPersistent() // no cookies persist, fewer tracking ads
+        webView = WKWebView(frame: .zero, configuration: config)
+        super.init()
+    }
 
     func webView(_ webView: WKWebView,
                  decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-
         guard let url = navigationAction.request.url else {
-            decisionHandler(.allow); return
+            decisionHandler(.allow)
+            return
         }
-
+        // Block Shorts at navigation time (covers in-page link taps too)
         if ShortsFilter.isShortReel(url) {
             decisionHandler(.cancel)
             onBlocked?("Shorts and reels are blocked — full-length videos only.")
             return
         }
-
         decisionHandler(.allow)
     }
 
@@ -152,7 +158,7 @@ struct WebViewRepresentable: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         coordinator.onBlocked = onBlocked
         coordinator.webView.navigationDelegate = coordinator
-
+        // Record visited pages into history
         NotificationCenter.default.addObserver(
             forName: .init("YouPlayVisited"), object: nil, queue: .main
         ) { note in
