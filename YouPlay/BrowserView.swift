@@ -113,10 +113,9 @@ final class WebViewCoordinator: NSObject, WKNavigationDelegate, ObservableObject
     let webView: WKWebView
     var onBlocked: ((String) -> Void)?
 
-    init() {
+    override init() {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
-        // FIX: correct API name (was mediaTypesRequiringUserActionBeforePlayback)
         config.mediaTypesRequiringUserActionForPlayback = .none
         config.websiteDataStore = .nonPersistent() // no cookies persist, fewer tracking ads
         webView = WKWebView(frame: .zero, configuration: config)
