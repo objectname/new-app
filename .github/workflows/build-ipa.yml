@@ -106,13 +106,5 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           TITLE="Build failed (run ${{ github.run_id }}) - auto-filed by workflow"
-          gh issue create \
-            --repo "${{ github.repository }}" \
-            --title "$TITLE" \
-            --body "The Build Unsigned IPA workflow failed and needs a fix.
-
-Run log: $RUN_URL
-Trigger: $TRIGGER
-Commit: $SHA
-
-Next step: read the failing step in the run log, identify the root cause, and push a fix to main."
+          BODY=$(printf 'The Build Unsigned IPA workflow failed and needs a fix.\n\nRun log: %s\nTrigger: %s\nCommit: %s\n\nNext step: read the failing step in the run log, identify the root cause, and push a fix to main.' "$RUN_URL" "$TRIGGER" "$SHA")
+          gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$BODY"
