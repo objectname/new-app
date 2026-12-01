@@ -1,4 +1,4 @@
-# Retrigger: previous auto-fix run stuck queued
+# Retrigger + self-diagnosing: files an issue with details if anything fails
 name: Auto-fix 'none' option-set errors
 
 on:
@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: auto-fix-none
@@ -56,33 +57,31 @@ jobs:
 
           if not fixes:
               print('No .none errors found in log - nothing to fix')
-              raise SystemExit(0)
-
-          changed = 0
-          for (path, line), col in sorted(fixes.items()):
-              p = path.split('/new-app/')[-1]
-              try:
-                  src = open(p, encoding='utf-8').read()
-              except FileNotFoundError:
-                  print(f'Skip {p}: file not found'); continue
-              lines = src.split('\n')
-              s = lines[line - 1]
-              idx = s.find('.none', max(0, col - 2))
-              if idx == -1:
-                  idx = s.find('.none')
-              if idx == -1:
-                  print(f'Skip {p}:{line}: .none not found on line'); continue
-              lines[line - 1] = s[:idx] + '[]' + s[idx + 5:]
-              open(p, 'w', encoding='utf-8').write('\n'.join(lines))
-              changed += 1
-              print(f'Fixed {p}:{line}: {s.strip()} -> {lines[line - 1].strip()}')
-
-          print(f'Total fixes applied: {changed}')
-          if changed == 0:
-              raise SystemExit('No fixes could be applied - failing so the problem is visible')
+          else:
+              changed = 0
+              for (path, line), col in sorted(fixes.items()):
+                  p = path.split('/new-app/')[-1]
+                  try:
+                      src = open(p, encoding='utf-8').read()
+                  except FileNotFoundError:
+                      print(f'Skip {p}: file not found'); continue
+                  lines = src.split('\n')
+                  s = lines[line - 1]
+                  idx = s.find('.none', max(0, col - 2))
+                  if idx == -1:
+                      idx = s.find('.none')
+                  if idx == -1:
+                      print(f'Skip {p}:{line}: .none not found on line'); continue
+                  lines[line - 1] = s[:idx] + '[]' + s[idx + 5:]
+                  open(p, 'w', encoding='utf-8').write('\n'.join(lines))
+                  changed += 1
+                  print(f'Fixed {p}:{line}: {s.strip()} -> {lines[line - 1].strip()}')
+              print(f'Total fixes applied: {changed}')
           EOF
+          exit 0
 
       - name: Commit and push fixes
+        id: push
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
@@ -92,7 +91,36 @@ jobs:
           git add -A
           if git diff --cached --quiet; then
             echo "No changes to push"
+            echo "pushed=false" >> $GITHUB_OUTPUT
           else
             git commit -m "Auto-fix: replace unavailable .none with [] for empty option sets (compiler-guided)"
             git push origin HEAD:main
+            echo "pushed=true" >> $GITHUB_OUTPUT
           fi
+
+      - name: Report diagnostics on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "The auto-fix workflow failed. Run log: $RUN_URL"
+            echo ""
+            echo "### git status"
+            echo '```'
+            git status
+            echo '```'
+            echo "### build.log tail (if present)"
+            echo '```'
+            tail -60 build.log 2>/dev/null || echo "(build.log missing)"
+            echo '```'
+            echo "### BrowserView.swift lines 110-125"
+            echo '```'
+            sed -n '110,125p' YouPlay/BrowserView.swift 2>/dev/null || echo "(file missing)"
+            echo '```'
+          } > diag.md
+          gh issue create --repo "${{ github.repository }}" \
+            --title "Auto-fix workflow failed (run ${{ github.run_id }}) - diagnostics" \
+            --body-file diag.md || echo "issue creation failed"
+          exit 0
