@@ -49,25 +49,11 @@ jobs:
             echo "skip=false" >> $GITHUB_OUTPUT
           fi
 
-      - name: Wait for commit replication
+      - name: Clone repository (negotiates SHA-1/SHA-256 automatically)
         if: steps.skip.outputs.skip != 'true'
         run: |
-          for i in 1 2 3 4 5 6; do
-            if git ls-remote https://github.com/${{ github.repository }} refs/heads/main > /dev/null 2>&1; then
-              echo "Remote reachable on attempt $i"
-              exit 0
-            fi
-            echo "Attempt $i failed, waiting 20s..."
-            sleep 20
-          done
-          echo "Remote still unreachable, continuing anyway"
-
-      - name: Checkout main branch
-        if: steps.skip.outputs.skip != 'true'
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
+          git clone "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
+          git log -1 --oneline
 
       - name: Show Xcode version
         if: steps.skip.outputs.skip != 'true'
