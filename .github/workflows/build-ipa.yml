@@ -1,0 +1,30 @@
+name: Build Unsigned IPA
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build archive
+        run: |
+          xcodebuild -project YouPlay.xcodeproj \
+            -scheme YouPlay \
+            -configuration Release \
+            -archivePath YouPlay.xcarchive \
+            archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+
+      - name: Export unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -r YouPlay.xcarchive/Products/Applications/YouPlay.app Payload/
+          zip -r youplay-unsigned.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: youplay-unsigned-ipa
+          path: youplay-unsigned.ipa
