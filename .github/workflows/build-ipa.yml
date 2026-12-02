@@ -40,7 +40,7 @@ jobs:
           echo "scheme=$SCHEME" >> $GITHUB_OUTPUT
           echo "Detected: $WORKSPACE$PROJECT / scheme $SCHEME"
 
-      - name: Build (unsigned IPA)
+      - name: Build (unsigned IPA for device)
         id: build
         continue-on-error: true
         run: |
@@ -71,6 +71,35 @@ jobs:
           name: youplay-unsigned-ipa
           path: youplay-unsigned-ipa.zip
 
+      - name: Build for iOS Simulator (for Appetize.io)
+        if: always()
+        id: simbuild
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          WORKSPACE="${{ steps.detect.outputs.workspace }}"
+          if [[ "$WORKSPACE" == *.xcworkspace ]]; then PROJFLAG="-workspace"; else PROJFLAG="-project"; fi
+          xcodebuild \
+            $PROJFLAG "$WORKSPACE" \
+            -scheme "${{ steps.detect.outputs.scheme }}" \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath sim-build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" \
+            2>&1 | tee -a build.log
+          SIMAPP=$(find sim-build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
+          if [ -n "$SIMAPP" ]; then
+            cd "$(dirname "$SIMAPP")"
+            zip -r "$GITHUB_WORKSPACE/youplay-simulator-app.zip" "$(basename "$SIMAPP")"
+          fi
+
+      - name: Upload Simulator app artifact
+        if: steps.simbuild.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: youplay-simulator-app
+          path: youplay-simulator-app.zip
+
       - name: Upload build log (always)
         if: always()
         uses: actions/upload-artifact@v4
@@ -82,7 +111,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Extract error lines
-        if: steps.build.outcome == 'failure'
+        if: steps.build.outcome == 'failure' || steps.simbuild.outcome == 'failure'
         id: errors
         run: |
           ERRORS=$(grep -E 'error:|fatal error:|FAILED' build.log | head -20 || true)
@@ -93,7 +122,7 @@ jobs:
           echo "errors=$ERRORS" >> $GITHUB_OUTPUT
 
       - name: File or update failure issue (deduped)
-        if: steps.build.outcome == 'failure'
+        if: steps.build.outcome == 'failure' || steps.simbuild.outcome == 'failure'
         uses: actions/github-script@v7
         with:
           script: |
