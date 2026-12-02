@@ -25,14 +25,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Patch known option-set error (BrowserView.swift:119)
-        run: |
-          if [ -f YouPlay/BrowserView.swift ]; then
-            sed -i '' '119s/\.none/[]/' YouPlay/BrowserView.swift
-            echo 'Patched line 119: .none -> []'
-            sed -n '119p' YouPlay/BrowserView.swift
-          fi
-
       - name: Detect Xcode project and scheme
         id: detect
         run: |

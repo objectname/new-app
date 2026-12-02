@@ -7,7 +7,6 @@ struct BrowserView: View {
     @State private var urlText = ""
     @State private var isLoading = false
     @State private var blockedMessage: String?
-    @State private var webView: WKWebView?
     @StateObject private var coordinator = WebViewCoordinator()
 
     var body: some View {
@@ -25,7 +24,7 @@ struct BrowserView: View {
                 Button(action: { coordinator.webView.goBack() }) {
                     Image(systemName: "chevron.left")
                 }
-                .disabled(!(webView?.canGoBack ?? false))
+                .disabled(!coordinator.webView.canGoBack)
             }
             .padding(.horizontal)
             .padding(.vertical, 8)
@@ -60,7 +59,7 @@ struct BrowserView: View {
             if settings.adBlockEnabled {
                 AdBlocker.install(in: coordinator.webView)
             }
-            if webView?.url == nil { loadHome() }
+            if coordinator.webView.url == nil { loadHome() }
         }
     }
 
@@ -77,9 +76,16 @@ struct BrowserView: View {
         }
 
         var target: URL?
-        if let url = URL(string: raw), url.scheme != nil {
-            target = url
-        } else {
+        if var url = URL(string: raw) {
+            if url.scheme == nil {
+                // Bare domains like "example.com" should be treated as websites
+                if raw.contains("."), let forced = URL(string: "https://" + raw) {
+                    url = forced
+                }
+            }
+            target = url.scheme != nil ? url : nil
+        }
+        if target == nil {
             // Treat input as a search query
             var comps = URLComponents(string: "https://www.youtube.com/results")!
             comps.queryItems = [URLQueryItem(name: "search_query", value: raw)]
@@ -90,18 +96,18 @@ struct BrowserView: View {
         let cleaned = settings.adBlockEnabled
             ? (AdBlocker.cleanVideoURL(target) ?? target)
             : target
-        webView?.load(URLRequest(url: cleaned))
+        coordinator.webView.load(URLRequest(url: cleaned))
         urlText = ""
     }
 
     private func loadHome() {
         if let url = URL(string: "https://www.youtube.com") {
-            webView?.load(URLRequest(url: url))
+            coordinator.webView.load(URLRequest(url: url))
         }
     }
 
     private func enterPiP() {
-        webView?.evaluateJavaScript(
+        coordinator.webView.evaluateJavaScript(
             "document.querySelector('video')?.requestPictureInPicture?.()",
             completionHandler: nil
         )
@@ -116,7 +122,7 @@ final class WebViewCoordinator: NSObject, WKNavigationDelegate, ObservableObject
     override init() {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
-        config.mediaTypesRequiringUserActionForPlayback = .none
+        config.mediaTypesRequiringUserActionForPlayback = []
         config.websiteDataStore = .nonPersistent() // no cookies persist, fewer tracking ads
         webView = WKWebView(frame: .zero, configuration: config)
         super.init()
