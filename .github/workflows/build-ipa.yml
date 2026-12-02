@@ -1,122 +1,124 @@
-# Retrigger: previous run 46683521293 failed without filing an issue (likely transient runner/setup failure)
 name: Build Unsigned IPA
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      force:
-        description: 'Build even if an IPA already exists for today'
-        required: false
-        default: 'false'
-        type: string
   schedule:
-    # 1:00-6:00 am Hong Kong time (17-22 UTC previous day)
-    - cron: "0 17-22 * * *"
+    - cron: '0 1-6 * * *'
 
 permissions:
   contents: read
   issues: write
+  actions: write
 
 concurrency:
-  group: build-ipa
+  group: build-ipa-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build Unsigned IPA
-    runs-on: macos-15
-    timeout-minutes: 30
+    runs-on: macos-latest
     steps:
-      - name: Skip if an IPA was already built today
-        id: skip
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect Xcode project and scheme
+        id: detect
         run: |
-          TODAY=$(date -u +%Y-%m-%d)
-          COUNT=$(gh api "repos/${{ github.repository }}/actions/artifacts" --paginate \
-            --jq "[.artifacts[] | select(.name==\"youplay-unsigned-ipa\" and (.created_at | startswith(\"$TODAY\")))] | length" 2>/dev/null || echo 0)
-          COUNT=$(echo "$COUNT" | tr -d '[:space:]')
-          FORCE="${{ github.event.inputs.force || 'false' }}"
-          if [ "$FORCE" = "true" ]; then
-            echo "Force build requested - skipping the daily-artifact check"
-            echo "skip=false" >> $GITHUB_OUTPUT
-          elif [ "$COUNT" -gt 0 ] 2>/dev/null; then
-            echo "An IPA artifact was already created today ($COUNT found). Skipping build."
-            echo "skip=true" >> $GITHUB_OUTPUT
+          PROJECT=$(find . -maxdepth 3 -name '*.xcodeproj' | head -1)
+          WORKSPACE=$(find . -maxdepth 3 -name '*.xcworkspace' | head -1)
+          if [ -n "$WORKSPACE" ]; then
+            echo "workspace=$WORKSPACE" >> $GITHUB_OUTPUT
+            SCHEME=$(xcodebuild -workspace "$WORKSPACE" -list | awk '/Schemes:/{f=1;next} f&&NF{print $1;exit}')
           else
-            echo "No IPA artifact for today yet - proceeding with build"
-            echo "skip=false" >> $GITHUB_OUTPUT
+            echo "workspace=$PROJECT" >> $GITHUB_OUTPUT
+            SCHEME=$(xcodebuild -project "$PROJECT" -list | awk '/Schemes:/{f=1;next} f&&NF{print $1;exit}')
           fi
+          echo "scheme=$SCHEME" >> $GITHUB_OUTPUT
+          echo "Detected: $WORKSPACE$PROJECT / scheme $SCHEME"
 
-      - name: Clone repository
-        if: steps.skip.outputs.skip != 'true'
-        run: |
-          git clone "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
-          git log -1 --oneline
-
-      - name: Show Xcode version
-        if: steps.skip.outputs.skip != 'true'
-        run: xcodebuild -version
-
-      - name: Build archive (unsigned)
-        if: steps.skip.outputs.skip != 'true'
+      - name: Build (unsigned IPA)
+        id: build
+        continue-on-error: true
         run: |
           set -o pipefail
+          WORKSPACE="${{ steps.detect.outputs.workspace }}"
+          if [[ "$WORKSPACE" == *.xcworkspace ]]; then PROJFLAG="-workspace"; else PROJFLAG="-project"; fi
           xcodebuild \
-            -project YouPlay.xcodeproj \
-            -scheme YouPlay \
+            $PROJFLAG "$WORKSPACE" \
+            -scheme "${{ steps.detect.outputs.scheme }}" \
             -configuration Release \
             -destination 'generic/platform=iOS' \
-            -archivePath build/YouPlay.xcarchive \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            archive 2>&1 | tee build.log
+            -resultBundlePath build-result.xcresult \
+            archive -archivePath build/YouPlay.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" \
+            2>&1 | tee build.log
 
       - name: Package unsigned IPA
-        if: steps.skip.outputs.skip != 'true'
+        if: steps.build.outcome == 'success'
         run: |
-          mkdir -p build/Payload
-          cp -r build/YouPlay.xcarchive/Products/Applications/*.app build/Payload/
-          cd build
-          zip -r youplay-unsigned.ipa Payload
+          APP=$(find build/YouPlay.xcarchive/Products/Applications -name '*.app' | head -1)
+          mkdir -p Payload && cp -R "$APP" Payload/
+          zip -r youplay-unsigned-ipa.zip Payload
 
       - name: Upload IPA artifact
-        if: steps.skip.outputs.skip != 'true'
+        if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: youplay-unsigned-ipa
-          path: build/youplay-unsigned.ipa
+          path: youplay-unsigned-ipa.zip
 
-      - name: Upload build log on failure
-        if: failure()
+      - name: Upload build log (always)
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: build-log
-          path: build.log
+          path: |
+            build.log
+            build-result.xcresult
           if-no-files-found: ignore
 
-      - name: Report failure with error details
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          TRIGGER: ${{ github.event_name }} ${{ github.event.schedule }}
-          SHA: ${{ github.sha }}
+      - name: Extract error lines
+        if: steps.build.outcome == 'failure'
+        id: errors
         run: |
-          TITLE="Build failed (run ${{ github.run_id }}) - auto-filed by workflow"
-          ERRORS="(no build.log captured - failure happened before the build step)"
-          if [ -f build.log ]; then
-            EXTRACT=$(grep -E "error:|fatal:|BUILD FAILED" build.log | tail -30)
-            if [ -n "$EXTRACT" ]; then
-              ERRORS="$EXTRACT"
-            else
-              LAST=$(tail -40 build.log)
-              ERRORS=$(printf '%s\n%s' "(no explicit error lines - last 40 log lines:)" "$LAST")
-            fi
-          fi
-          BODY=$(printf 'The Build Unsigned IPA workflow failed and needs a fix.\n\nRun log: %s\nTrigger: %s\nCommit: %s\n\nError lines from build.log:\n%s\n\nNext step: identify the root cause from the errors above and push a fix to main.' "$RUN_URL" "$TRIGGER" "$SHA" "$ERRORS")
-          gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$BODY" || \
-            echo "WARNING: issue creation failed - check run log manually at $RUN_URL"
+          ERRORS=$(grep -E 'error:|fatal error:|FAILED' build.log | head -20 || true)
+          if [ -z "$ERRORS" ]; then ERRORS='No explicit error lines found - see build-log artifact.'; fi
+          ERRORS="${ERRORS//'%'/'%25'}"
+          ERRORS="${ERRORS//$'\n'/'%0A'}"
+          ERRORS="${ERRORS//$'\r'/'%0D'}"
+          echo "errors=$ERRORS" >> $GITHUB_OUTPUT
+
+      - name: File or update failure issue (deduped)
+        if: steps.build.outcome == 'failure'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const runId = context.runId;
+            const commit = context.sha.substring(0, 7);
+            const title = `Build failed (run ${runId}) - auto-filed by workflow`;
+            const marker = `<!-- build-ipa-failure:${runId} -->`;
+            const errors = `${{ steps.errors.outputs.errors }}`;
+            const body = `${marker}\n## Build failure report\n\n- **Run:** ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${runId}\n- **Commit:** ${commit}\n- **Trigger:** ${context.eventName}\n- **Log artifact:** build-log (attached to the run)\n\n### Error lines\n\n\`\`\`\n${errors}\n\`\`\`\n\n### Next steps\n1. Download the \`build-log\` artifact for full context.\n2. Fix the errors and push to main; this issue can be closed when a build succeeds.`;
+            const existing = await github.rest.issues.listForRepo({
+              owner: context.repo.owner, repo: context.repo.repo,
+              state: 'open', per_page: 100
+            });
+            if (existing.data.some(i => i.body && i.body.includes(`build-ipa-failure:${runId}`))) {
+              core.info('Issue for this run already exists; skipping.');
+              return;
+            }
+            const prior = existing.data.filter(i => i.body && i.body.includes('build-ipa-failure:')).slice(0, 3).map(i => `#${i.number}`);
+            const fullBody = body + (prior.length ? `\n\n**Related open failure issues:** ${prior.join(', ')}` : '');
+            await github.rest.issues.create({
+              owner: context.repo.owner, repo: context.repo.repo,
+              title, body: fullBody,
+              labels: ['ci-failure', 'auto-filed']
+            });
+
+      - name: Fail the job
+        if: steps.build.outcome == 'failure'
+        run: exit 1
