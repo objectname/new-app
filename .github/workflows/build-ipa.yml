@@ -1,11 +1,7 @@
 name: Build Unsigned IPA
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
-  schedule:
-    - cron: '0 1-6 * * *'
 
 permissions:
   contents: read
@@ -109,44 +105,6 @@ jobs:
             build.log
             build-result.xcresult
           if-no-files-found: ignore
-
-      - name: Extract error lines
-        if: steps.build.outcome == 'failure' || steps.simbuild.outcome == 'failure'
-        id: errors
-        run: |
-          ERRORS=$(grep -E 'error:|fatal error:|FAILED' build.log | head -20 || true)
-          if [ -z "$ERRORS" ]; then ERRORS='No explicit error lines found - see build-log artifact.'; fi
-          ERRORS="${ERRORS//'%'/'%25'}"
-          ERRORS="${ERRORS//$'\n'/'%0A'}"
-          ERRORS="${ERRORS//$'\r'/'%0D'}"
-          echo "errors=$ERRORS" >> $GITHUB_OUTPUT
-
-      - name: File or update failure issue (deduped)
-        if: steps.build.outcome == 'failure' || steps.simbuild.outcome == 'failure'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const runId = context.runId;
-            const commit = context.sha.substring(0, 7);
-            const title = `Build failed (run ${runId}) - auto-filed by workflow`;
-            const marker = `<!-- build-ipa-failure:${runId} -->`;
-            const errors = `${{ steps.errors.outputs.errors }}`;
-            const body = `${marker}\n## Build failure report\n\n- **Run:** ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${runId}\n- **Commit:** ${commit}\n- **Trigger:** ${context.eventName}\n- **Log artifact:** build-log (attached to the run)\n\n### Error lines\n\n\`\`\`\n${errors}\n\`\`\`\n\n### Next steps\n1. Download the \`build-log\` artifact for full context.\n2. Fix the errors and push to main; this issue can be closed when a build succeeds.`;
-            const existing = await github.rest.issues.listForRepo({
-              owner: context.repo.owner, repo: context.repo.repo,
-              state: 'open', per_page: 100
-            });
-            if (existing.data.some(i => i.body && i.body.includes(`build-ipa-failure:${runId}`))) {
-              core.info('Issue for this run already exists; skipping.');
-              return;
-            }
-            const prior = existing.data.filter(i => i.body && i.body.includes('build-ipa-failure:')).slice(0, 3).map(i => `#${i.number}`);
-            const fullBody = body + (prior.length ? `\n\n**Related open failure issues:** ${prior.join(', ')}` : '');
-            await github.rest.issues.create({
-              owner: context.repo.owner, repo: context.repo.repo,
-              title, body: fullBody,
-              labels: ['ci-failure', 'auto-filed']
-            });
 
       - name: Fail the job
         if: steps.build.outcome == 'failure'
