@@ -1,0 +1,9 @@
+cd ~/adless-test && cat > build.sh <<'EOF'
+#!/bin/bash
+cd ~/adless-test || exit 1
+xtool dev build --ipa 2>&1 | grep -E "error|warning: unre|Build completed|Wrote"
+[ -f xtool/adless.ipa ] || { echo "No IPA produced"; exit 1; }
+cp -f xtool/adless.ipa /mnt/c/Users/User/Downloads/adless.ipa
+ls -l --time-style=full-iso /mnt/c/Users/User/Downloads/adless.ipa
+EOF
+chmod +x build.sh && ./build.sh

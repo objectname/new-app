@@ -1,0 +1,4 @@
+bundleID: com.example.adless
+infoPath: adless-Info.plist
+version: 1
+iconPath: Resources/AppIcon.png
