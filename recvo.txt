@@ -1,0 +1,2169 @@
+text
+# Info.plist
+'''xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Myplay</string>
+	<key>CFBundleExecutable</key>
+	<string>adless</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.example.adless</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>adless</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>2.0.1</string>
+	<key>CFBundleSupportedPlatforms</key>
+	<array>
+		<string>iPhoneOS</string>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>2.0.1</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.entertainment</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>MinimumOSVersion</key>
+	<string>17.0</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+	<key>UIDeviceFamily</key>
+	<array>
+		<integer>1</integer>
+		<integer>2</integer>
+	</array>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+	</array>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+</dict>
+</plist>
+'''
+
+# Sources/adless/adlessApp.swift
+'''swift
+import SwiftUI
+
+@main
+struct adlessApp: App {
+    @StateObject private var settings = SettingsStore()
+    @StateObject private var history = HistoryStore()
+    @StateObject private var searches = SearchStore()
+    @StateObject private var coordinator = WebViewCoordinator()
+    @StateObject private var downloadService = DownloadService()
+    @StateObject private var library = MediaLibraryStore()
+    @StateObject private var appTab = AppTabStore()
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+                .environmentObject(settings)
+                .environmentObject(history)
+                .environmentObject(searches)
+                .environmentObject(coordinator)
+                .environmentObject(downloadService)
+                .environmentObject(library)
+                .environmentObject(appTab)
+                .onAppear {
+                    downloadService.library = library
+                }
+        }
+    }
+}
+'''
+
+# Sources/adless/ContentView.swift
+'''swift
+import SwiftUI
+
+class AppTabStore: ObservableObject {
+    @Published var selectedTab: Int = 0
+}
+
+struct ContentView: View {
+    @EnvironmentObject private var appTab: AppTabStore
+
+    var body: some View {
+        TabView(selection: $appTab.selectedTab) {
+            BrowserView()
+                .tabItem {
+                    Label("Browser", systemImage: "globe")
+                }
+                .tag(0)
+
+            HistoryView()
+                .tabItem {
+                    Label("History", systemImage: "clock")
+                }
+                .tag(1)
+
+            LibraryView()
+                .tabItem {
+                    Label("Library", systemImage: "play.rectangle.fill")
+                }
+                .tag(2)
+
+            SettingsView()
+                .tabItem {
+                    Label("Settings", systemImage: "gear")
+                }
+                .tag(3)
+        }
+    }
+}
+'''
+
+# Sources/adless/AdBlocker.swift
+'''swift
+import Foundation
+import WebKit
+
+enum AdBlocker {
+    private static let blockedDomains: [String] = [
+        "googlesyndication.com",
+        "googleadservices.com",
+        "google-analytics.com",
+        "googletagmanager.com",
+        "taboola.com",
+        "scorecardresearch.com",
+        "adservice.google.com"
+    ]
+
+    static func install(in webView: WKWebView, completion: @escaping () -> Void) {
+        let rules: [[String: Any]] = blockedDomains.map { domain in
+            [
+                "trigger": ["url-filter": ".*\(NSRegularExpression.escapedPattern(for: domain)).*"],
+                "action": ["type": "block"]
+            ]
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: rules),
+              let json = String(data: data, encoding: .utf8) else {
+            completion()
+            return
+        }
+        WKContentRuleListStore.default().compileContentRuleList(
+            forIdentifier: "YouPlayAdBlock",
+            encodedContentRuleList: json
+        ) { list, _ in
+            DispatchQueue.main.async {
+                if let list {
+                    webView.configuration.userContentController.add(list)
+                }
+                completion()
+            }
+        }
+    }
+}
+
+enum AdKiller {
+    static func script(speedUpAds: Bool, pipEnabled: Bool, rate: Double) -> WKUserScript {
+        let blockScript = """
+        (function () {
+        if (window.__ypAdKiller) return;
+        window.__ypAdKiller = true;
+        var KEYS = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams'];
+        function strip(o) {
+        if (o && typeof o === 'object') { KEYS.forEach(function (k) { if (k in o) delete o[k]; }); }
+        return o;
+        }
+        var oParse = JSON.parse;
+        JSON.parse = function () { return strip(oParse.apply(this, arguments)); };
+        var oJson = Response.prototype.json;
+        Response.prototype.json = function () { return oJson.apply(this, arguments).then(strip); };
+        var pr;
+        try {
+        Object.defineProperty(window, 'ytInitialPlayerResponse', {
+        configurable: true,
+        get: function () { return pr; },
+        set: function (v) { pr = strip(v); }
+        });
+        } catch (e) {}
+        var css = '.ytp-ad-overlay-container,.ytp-ad-image-overlay,.ytp-ad-text-overlay,#player-ads,' +
+        'ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,ytd-banner-promo-renderer,' +
+        'ytd-display-ad-renderer,ytd-promoted-sparkles-web-renderer,ytm-promoted-sparkles-web-renderer,' +
+        'ytm-promoted-video-renderer,ytm-companion-slot,ytd-statement-banner-renderer,' +
+        'ytm-statement-banner-renderer,ytm-ad-slot-renderer{display:none!important}';
+        var st = document.createElement('style');
+        st.textContent = css;
+        (document.head || document.documentElement).appendChild(st);
+        function tick() {
+        var p = document.querySelector('.html5-video-player');
+        if (!p) return;
+        var v = document.querySelector('video.html5-main-video') || document.querySelector('video');
+        var ad = p.classList.contains('ad-showing') || p.classList.contains('ad-interrupting');
+        if (ad && v) {
+        v.__ypKilled = true;
+        v.muted = true;
+        v.playbackRate = 16;
+        if (isFinite(v.duration) && v.duration > 0) { try { v.currentTime = v.duration; } catch (e) {} }
+        var b = document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button-container button');
+        if (b) b.click();
+        } else if (v && v.__ypKilled) {
+        v.__ypKilled = false;
+        v.muted = false;
+        v.playbackRate = window.ypRate || 1;
+        }
+        }
+        setInterval(tick, 250);
+        new MutationObserver(tick).observe(document.documentElement, {
+        subtree: true, attributes: true, attributeFilter: ['class']
+        });
+        })();
+        """
+
+        let speedUpOnlyScript = """
+        (function() {
+        function tick() {
+        var player = document.querySelector('.html5-video-player');
+        if (!player) return;
+        var adShowing = player.classList.contains('ad-showing');
+        document.querySelectorAll('video').forEach(function(v) {
+        if (adShowing) {
+        v.__ypAd = true;
+        v.muted = true;
+        v.playbackRate = 16;
+        } else if (v.__ypAd) {
+        v.__ypAd = false;
+        v.muted = false;
+        v.playbackRate = window.__ypRate;
+        }
+        });
+        if (adShowing) {
+        var skip = document.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button');
+        if (skip) { skip.click(); }
+        }
+        }
+        setInterval(tick, 1000);
+        })();
+        """
+
+        let rateAndShortsScript = """
+        (function() {
+        window.__ypRate = \(rate);
+        window.__ypPip = \(pipEnabled ? "true" : "false");
+        function applyRate() {
+        document.querySelectorAll('video').forEach(function(v) {
+        if (!v.__ypAd) { v.playbackRate = window.__ypRate; }
+        v.disablePictureInPicture = !window.__ypPip;
+        });
+        }
+        setInterval(applyRate, 5000);
+        // Shorts / Playables: hide tiles and feeds
+        var css = [
+        'ytd-rich-shelf-renderer[is-shorts], ytm-rich-shelf-renderer[is-shorts],',
+        'ytd-reel-shelf-renderer, ytm-reel-shelf-renderer,',
+        'ytd-video-renderer a[href*="/shorts/"],',
+        'ytd-rich-item-renderer a[href*="/shorts/"],',
+        'ytm-video-with-context-renderer a[href*="/shorts/"],',
+        'ytd-mini-guide-entry-renderer[aria-label="Shorts"],',
+        'ytd-playable-renderer, ytm-playable-renderer { display: none !important; }'
+        ].join('');
+        var style = document.createElement('style');
+        style.textContent = css;
+        document.addEventListener('DOMContentLoaded', function() {
+        document.head.appendChild(style);
+        });
+        // Shorts / Playables: redirect in-page navigations back home
+        function isBlockedPath(p) {
+        return /\\/shorts\\//.test(p) || /\\/playables\\//.test(p) || /^\\/shorts$/.test(p);
+請謹慎使用程式碼。
+}
+if (isBlockedPath(location.pathname)) { location.replace('/'); }
+var push = history.pushState;
+history.pushState = function() {
+push.apply(this, arguments);
+if (isBlockedPath(location.pathname)) { location.replace('/'); }
+};
+window.addEventListener('yt-navigate-finish', function() {
+if (isBlockedPath(location.pathname)) { location.replace('/'); }
+});
+})();
+"""
+let chosen = speedUpAds ? speedUpOnlyScript : blockScript
+return WKUserScript(source: rateAndShortsScript + "\n" + chosen, injectionTime: .atDocumentStart, forMainFrameOnly: false)
+}
+}
+enum PageFilters {
+static func script() -> WKUserScript {
+AdKiller.script(speedUpAds: false, pipEnabled: true, rate: 1.0)
+}
+}
+'''
+
+Sources/adless/Stores.swift
+
+'''swift
+import Foundation
+import WebKit
+import Combine
+enum AdMode: String, CaseIterable, Identifiable {
+case block
+case speedUp
+var id: String { rawValue }
+}
+class SettingsStore: ObservableObject {
+@Published var adMode: AdMode = .block
+@Published var pipEnabled: Bool = true
+@Published var unmuteOnVolumeUp: Bool = true
+}
+struct HistoryEntry: Identifiable, Codable {
+let id: UUID
+var title: String
+var url: URL
+var date: Date
+init(id: UUID = UUID(), title: String, url: URL, date: Date = Date()) {
+self.id = id
+self.title = title
+self.url = url
+self.date = date
+}
+}
+class HistoryStore: ObservableObject {
+@Published var entries: [HistoryEntry] = []
+private let key = "watchHistory"
+private let limit = 200
+init() {
+if let data = UserDefaults.standard.data(forKey: key),
+let decoded = try? JSONDecoder().decode([HistoryEntry].self, from: data) {
+entries = decoded
+}
+}
+func add(url: URL, title: String) {
+entries.removeAll { $0.url == url }
+entries.insert(HistoryEntry(title: title, url: url), at: 0)
+if entries.count > limit { entries = Array(entries.prefix(limit)) }
+save()
+}
+func remove(_ entry: HistoryEntry) {
+entries.removeAll { $0.id == entry.id }
+save()
+}
+func clear() {
+entries.removeAll()
+save()
+}
+private func save() {
+if let data = try? JSONEncoder().encode(entries) {
+UserDefaults.standard.set(data, forKey: key)
+}
+}
+}
+class SearchStore: ObservableObject {
+@Published var recents: [String] = []
+private let key = "searchRecents"
+private let limit = 30
+init() {
+recents = UserDefaults.standard.stringArray(forKey: key) ?? []
+}
+func add(_ query: String) {
+let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+guard !trimmed.isEmpty else { return }
+recents.removeAll { $0.caseInsensitiveCompare(trimmed) == .orderedSame }
+recents.insert(trimmed, at: 0)
+if recents.count > limit { recents = Array(recents.prefix(limit)) }
+UserDefaults.standard.set(recents, forKey: key)
+}
+func clear() {
+recents.removeAll()
+UserDefaults.standard.removeObject(forKey: key)
+}
+}
+enum CookieStore {
+private static var lastBackup = Date.distantPast
+static func getAllCookies(_ completion: @escaping ([HTTPCookie]) -> Void) {
+WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
+DispatchQueue.main.async { completion(cookies) }
+}
+}
+static func rawCookieString(_ cookies: [HTTPCookie]) -> String {
+cookies
+.sorted { $0.name < $1.name }
+.map { "($0.name)=($0.value)" }
+.joined(separator: "; ")
+}
+static func copyRawCookies(_ completion: @escaping (Int) -> Void) {
+getAllCookies { cookies in
+UIPasteboard.general.string = rawCookieString(cookies)
+completion(cookies.count)
+}
+}
+static func clearCookies(_ completion: @escaping () -> Void) {
+let store = WKWebsiteDataStore.default()
+store.fetchDataRecords(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes()) { records in
+store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), for: records) {
+DispatchQueue.main.async { completion() }
+}
+}
+}
+static func backupFrom(_ webView: WKWebView) {
+webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
+for cookie in cookies {
+HTTPCookieStorage.shared.setCookie(cookie)
+}
+lastBackup = Date()
+}
+}
+}
+enum DeviceInfo {
+static var identifier: String {
+var systemInfo = utsname()
+uname(&systemInfo)
+return withUnsafePointer(to: &systemInfo.machine) {
+$0.withMemoryRebound(to: CChar.self, capacity: 1) {
+String(validatingUTF8: $0) ?? "iPhone"
+}
+}
+}
+private static var major: Int {
+let digits = identifier.drop(while: { !$0.isNumber }).prefix(while: { $0.isNumber })
+return Int(digits) ?? 0
+}
+static var supportsAV1: Bool {
+// iPhone 15 Pro (iPhone16,1/16,2) and newer (iPhone17+) decode AV1 in hardware
+major >= 16
+}
+}
+'''
+
+Sources/adless/YouTubeSearch.swift
+
+'''swift
+import Foundation
+struct SearchResult: Identifiable {
+let id: String
+let title: String
+let channel: String
+let duration: Int
+let views: Int
+let thumbnail: URL?
+var score: Double = 0
+}
+enum YouTubeSearch {
+static func search(_ query: String, limit: Int = 15) async throws -> [SearchResult] {
+var comps = URLComponents(string: "youtube.com")!
+comps.queryItems = [URLQueryItem(name: "search_query", value: query)]
+guard let url = comps.url else {
+throw URLError(.badURL)
+}
+var req = URLRequest(url: url)
+req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", forHTTPHeaderField: "User-Agent")
+let (data, _) = try await URLSession.shared.data(for: req)
+guard let html = String(data: data, encoding: .utf8),
+let markerRange = html.range(of: "window["ytInitialData"] = ") ?? html.range(of: "var ytInitialData = ") else {
+throw NSError(domain: "YouTubeSearch", code: 1, userInfo: [NSLocalizedDescriptionKey: "YouTube's search page changed or blocked the request. Paste a link instead."])
+}
+let after = html[markerRange.upperBound...]
+guard let endRange = after.range(of: ";") else {
+throw NSError(domain: "YouTubeSearch", code: 2, userInfo: [NSLocalizedDescriptionKey: "Could not parse search results."])
+}
+let jsonStr = String(after[..<endRange.lowerBound])
+guard let jsonData = jsonStr.data(using: .utf8),
+let root = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any] else {
+return []
+}
+var results: [SearchResult] = []
+extractRenderers(from: root, into: &results, limit: limit)
+return results
+}
+private static func extractRenderers(from node: Any, into results: inout [SearchResult], limit: Int) {
+guard results.count < limit else { return }
+if let dict = node as? [String: Any] {
+if let vr = dict["videoRenderer"] as? [String: Any],
+let videoId = vr["videoId"] as? String {
+let runs = (vr["title"] as? [String: Any])?["runs"] as? [[String: Any]]
+let title = runs?.compactMap { $0["text"] as? String }.joined() ?? videoId
+let ownerRuns = (vr["ownerText"] as? [String: Any])?["runs"] as? [[String: Any]]
+let channel = ownerRuns?.first?["text"] as? String ?? ""
+let thumbs = ((vr["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]])
+let thumbURL = (thumbs?.last?["url"] as? String).flatMap { URL(string: $0) }
+results.append(SearchResult(
+id: videoId,
+title: title,
+channel: channel,
+duration: 0,
+views: 0,
+thumbnail: thumbURL
+))
+}
+for value in dict.values {
+extractRenderers(from: value, into: &results, limit: limit)
+}
+} else if let array = node as? [Any] {
+for item in array {
+extractRenderers(from: item, into: &results, limit: limit)
+}
+}
+}
+}
+'''
+
+Sources/adless/BrowserView.swift
+
+'''swift
+import SwiftUI
+import WebKit
+import AVFoundation
+enum SearchTarget: String, CaseIterable, Identifiable {
+case youtube = "YouTube"
+case reddit = "Reddit"
+case instagram = "Instagram"
+var id: Self { self }
+var homeURL: URL {
+switch self {
+case .youtube: return URL(string: "youtube.com")!
+case .reddit: return URL(string: "reddit.com")!
+case .instagram: return URL(string: "instagram.com")!
+}
+}
+func searchURL(_ query: String) -> URL? {
+switch self {
+case .youtube:
+var c = URLComponents(string: "youtube.com")
+c?.queryItems = [URLQueryItem(name: "search_query", value: query)]
+return c?.url
+case .reddit:
+var c = URLComponents(string: "reddit.com")
+c?.queryItems = [URLQueryItem(name: "q", value: query)]
+return c?.url
+case .instagram:
+let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? query
+return URL(string: "instagram.com")
+}
+}
+}
+enum DownloaderMode: String, Identifiable {
+case ytdlp
+case spotify
+var id: String { rawValue }
+}
+class GoogleSignInSession: NSObject, ObservableObject, WKNavigationDelegate {
+static let shared = GoogleSignInSession()
+@Published var isActive: Bool = false
+@Published var popupWebView: WKWebView?
+weak var mainWebView: WKWebView?
+var originHost: String?
+func present(googleURL: URL, originHost: String?, mainWebView: WKWebView) {
+self.originHost = originHost
+self.mainWebView = mainWebView
+let config = mainWebView.configuration
+let popup = WKWebView(frame: .zero, configuration: config)
+popup.navigationDelegate = self
+popup.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+popup.load(URLRequest(url: googleURL))
+self.popupWebView = popup
+self.isActive = true
+}
+private func finish() {
+isActive = false
+popupWebView = nil
+mainWebView?.reload()
+}
+func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+if let url = navigationAction.request.url,
+let host = url.host,
+let originHost,
+host.contains(originHost),
+!host.contains("google.com") {
+finish()
+decisionHandler(.cancel)
+return
+}
+decisionHandler(.allow)
+}
+}
+struct GoogleWebViewContainer: UIViewRepresentable {
+let wv: WKWebView
+func makeUIView(context: Context) -> WKWebView { wv }
+func updateUIView(_ uiView: WKWebView, context: Context) {}
+}
+struct GoogleSignInSheet: View {
+@ObservedObject var session: GoogleSignInSession
+var body: some View {
+NavigationStack {
+Group {
+if let wv = session.popupWebView {
+GoogleWebViewContainer(wv: wv)
+.ignoresSafeArea()
+} else {
+ProgressView()
+}
+}
+.navigationTitle("Sign in with Google")
+.navigationBarTitleDisplayMode(.inline)
+.toolbar {
+ToolbarItem(placement: .cancellationAction) {
+Button("Done") {
+session.isActive = false
+session.mainWebView?.reload()
+}
+}
+}
+}
+}
+}
+class WebViewCoordinator: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
+let webView: WKWebView
+var started: Bool = false
+@Published var isLoading: Bool = false
+@Published var canGoBack: Bool = false
+@Published var banner: String?
+@Published var currentURL: URL?
+@Published var tab: Int = 0
+@Published var speed: Double = 1.0
+@Published var showWelcome: Bool = true
+@Published var desktopMode: Bool = false
+var onVisited: ((URL, String) -> Void)?
+private var urlObservation: NSKeyValueObservation?
+private var volumeObservation: NSKeyValueObservation?
+private var lastVolume: Float = 0
+override init() {
+let config = WKWebViewConfiguration()
+config.allowsInlineMediaPlayback = true
+config.allowsPictureInPictureMediaPlayback = true
+config.preferences.javaScriptCanOpenWindowsAutomatically = true
+config.mediaTypesRequiringUserActionForPlayback = []
+config.applicationNameForUserAgent = "Version/17.5 Mobile/15E148 Safari/604.1"
+self.webView = WKWebView(frame: .zero, configuration: config)
+super.init()
+webView.navigationDelegate = self
+webView.uiDelegate = self
+webView.allowsBackForwardNavigationGestures = true
+urlObservation = webView.observe(.url, options: [.new]) { [weak self] wv, _ in
+DispatchQueue.main.async {
+self?.currentURL = wv.url
+self?.canGoBack = wv.canGoBack
+if let u = wv.url { self?.checkBlocked(u) }
+}
+}
+}
+func navigate(to url: URL, adMode: AdMode) {
+showWelcome = false
+let ucc = webView.configuration.userContentController
+ucc.removeAllUserScripts()
+ucc.addUserScript(AdKiller.script(speedUpAds: adMode == .speedUp, pipEnabled: true, rate: speed))
+if adMode == .block {
+AdBlocker.install(in: webView) { [weak self] in
+self?.webView.load(URLRequest(url: url))
+}
+} else {
+webView.load(URLRequest(url: url))
+}
+}
+func setSpeed(_ newSpeed: Double) {
+speed = newSpeed
+let js = "window.__ypRate = (newSpeed); document.querySelectorAll('video').forEach(function(x){ x.playbackRate = (newSpeed); });"
+webView.evaluateJavaScript(js, completionHandler: nil)
+}
+func showBanner(_ text: String) {
+DispatchQueue.main.async {
+self.banner = text
+DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+if self.banner == text { self.banner = nil }
+}
+}
+}
+private func checkBlocked(_ url: URL) {
+if url.path.contains("/playables") {
+showBanner("Playables are blocked")
+webView.goBack()
+}
+}
+private func startVolumeWatch() {
+let session = AVAudioSession.sharedInstance()
+try? session.setCategory(.playback, mode: .moviePlayback, options: [])
+try? session.setActive(true)
+lastVolume = session.outputVolume
+volumeObservation = session.observe(.outputVolume, options: [.new]) { [weak self] s, _ in
+guard let self else { return }
+if s.outputVolume > self.lastVolume {
+DispatchQueue.main.async { self.unmuteVideos() }
+}
+self.lastVolume = s.outputVolume
+}
+}
+private func unmuteVideos() {
+let js = "document.querySelectorAll('video').forEach(function(v){ v.muted = false; if (v.volume === 0) { v.volume = 1; } });"
+webView.evaluateJavaScript(js, completionHandler: nil)
+}
+func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+if let url = navigationAction.request.url {
+if url.host?.contains("google.com") == true {
+GoogleSignInSession.shared.present(googleURL: url, originHost: webView.url?.host, mainWebView: webView)
+} else {
+webView.load(navigationAction.request)
+}
+}
+return nil
+}
+func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, preferences: WKWebpagePreferences, decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+preferences.preferredContentMode = desktopMode ? .desktop : .mobile
+decisionHandler(.allow, preferences)
+}
+func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+isLoading = true
+}
+func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+isLoading = false
+canGoBack = webView.canGoBack
+CookieStore.backupFrom(webView)
+if let url = webView.url {
+onVisited?(url, webView.title ?? url.host ?? "Page")
+}
+}
+func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+isLoading = false
+}
+func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+isLoading = false
+}
+}
+struct WebViewRepresentable: UIViewRepresentable {
+let coordinator: WebViewCoordinator
+func makeUIView(context: Context) -> WKWebView { coordinator.webView }
+func updateUIView(_ uiView: WKWebView, context: Context) {}
+}
+struct WelcomeView: View {
+@State private var bounce = false
+var body: some View {
+VStack(spacing: 16) {
+Spacer()
+Image(systemName: "play.rectangle.fill")
+.font(.system(size: 64))
+.foregroundStyle(.red)
+.offset(y: bounce ? -6 : 0)
+Text("Myplay")
+.font(.largeTitle.bold())
+Text("Ad-free browsing, speed control, and offline downloads.")
+.font(.subheadline)
+.foregroundStyle(.secondary)
+.multilineTextAlignment(.center)
+.padding(.horizontal, 32)
+Spacer()
+}
+.onAppear {
+withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) {
+bounce = true
+}
+}
+}
+}
+struct SpeedSheet: View {
+@ObservedObject var coordinator: WebViewCoordinator
+private let presets: [Double] = [1, 1.25, 1.5, 2, 3, 4, 8, 16]
+var body: some View {
+VStack(spacing: 16) {
+Text("Playback Speed: (String(format: "%.2gx", coordinator.speed))")
+.font(.headline)
+Slider(value: Binding(
+get: { coordinator.speed },
+set: { coordinator.setSpeed($0) }
+), in: 0.25...16, step: 0.25)
+HStack {
+ForEach([1, 2, 4, 8, 16], id: .self) { val in
+Button("(val)x") {
+coordinator.setSpeed(Double(val))
+}
+.buttonStyle(.bordered)
+}
+}
+Text("Applies to the playing video and stays on for the next ones. Browsers cap playback at 16x.")
+.font(.caption)
+.foregroundStyle(.secondary)
+.multilineTextAlignment(.center)
+}
+.padding()
+.presentationDetents([.height(260)])
+}
+}
+struct BrowserView: View {
+@EnvironmentObject private var settings: SettingsStore
+@EnvironmentObject private var history: HistoryStore
+@EnvironmentObject private var searches: SearchStore
+@EnvironmentObject private var coordinator: WebViewCoordinator
+@Environment(.scenePhase) private var scenePhase
+@ObservedObject private var googleSession = GoogleSignInSession.shared
+@State private var query: String = ""
+@State private var showSpeed: Bool = false
+@State private var downloaderMode: DownloaderMode?
+@FocusState private var focused: Bool
+private let chipFont: Font = .caption.weight(.medium)
+var body: some View {
+VStack(spacing: 8) {
+searchBar
+topButtons
+if coordinator.isLoading {
+ProgressView()
+.progressViewStyle(.linear)
+}
+ZStack(alignment: .top) {
+WebViewRepresentable(coordinator: coordinator)
+.ignoresSafeArea(.container, edges: .bottom)
+if coordinator.showWelcome && !focused {
+WelcomeView()
+.background(.background)
+}
+if focused {
+suggestionPanel
+}
+if let text = coordinator.banner {
+banner(text)
+}
+}
+}
+.sheet(isPresented: $showSpeed) {
+SpeedSheet(coordinator: coordinator)
+}
+.sheet(item: $downloaderMode) { mode in
+DownloaderView(mode: mode)
+}
+.sheet(isPresented: $googleSession.isActive) {
+GoogleSignInSheet(session: googleSession)
+}
+.onAppear {
+startIfNeeded()
+}
+}
+private func startIfNeeded() {
+guard !coordinator.started else { return }
+coordinator.started = true
+coordinator.onVisited = { url, title in
+history.add(url: url, title: title)
+}
+}
+private var searchBar: some View {
+HStack(spacing: 8) {
+Button {
+coordinator.webView.goBack()
+} label: {
+Image(systemName: "chevron.left")
+}
+.disabled(!coordinator.canGoBack)
+HStack {
+Image(systemName: "magnifyingglass")
+.foregroundStyle(.secondary)
+TextField("Search or paste a link", text: $query)
+.textInputAutocapitalization(.never)
+.autocorrectionDisabled(true)
+.keyboardType(.webSearch)
+.submitLabel(.search)
+.focused($focused)
+.onSubmit { submit(query, target: nil) }
+if !query.isEmpty {
+Button {
+query = ""
+} label: {
+Image(systemName: "xmark.circle.fill")
+.foregroundStyle(.secondary)
+}
+}
+}
+.padding(.horizontal, 12)
+.padding(.vertical, 8)
+.background(Color(.secondarySystemBackground), in: Capsule())
+}
+.padding(.horizontal)
+}
+private var topButtons: some View {
+ScrollView(.horizontal, showsIndicators: false) {
+HStack(spacing: 8) {
+chip("YouTube", icon: "play.rectangle.fill") { open(.youtube) }
+chip("Speed", icon: "speedometer") { showSpeed = true }
+chip("Download", icon: "arrow.down.circle") { downloaderMode = .ytdlp }
+chip("Spotify", icon: "music.note") { downloaderMode = .spotify }
+chip(coordinator.desktopMode ? "Mobile" : "Desktop", icon: "desktopcomputer") {
+coordinator.desktopMode.toggle()
+coordinator.webView.reload()
+}
+}
+.padding(.horizontal)
+}
+}
+private func chip(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+Button(action: action) {
+Label(title, systemImage: icon)
+.font(chipFont)
+.padding(.horizontal, 10)
+.padding(.vertical, 6)
+.background(Color(.secondarySystemBackground), in: Capsule())
+}
+.buttonStyle(.plain)
+}
+private var suggestionPanel: some View {
+VStack(alignment: .leading, spacing: 0) {
+ForEach(SearchTarget.allCases) { target in
+Button {
+submit(query, target: target)
+} label: {
+row("Search (target.rawValue) for "(query)"", icon: "magnifyingglass")
+}
+.buttonStyle(.plain)
+}
+ForEach(searches.recents.prefix(6), id: .self) { recent in
+Button {
+query = recent
+submit(recent, target: nil)
+} label: {
+row(recent, icon: "clock")
+}
+.buttonStyle(.plain)
+}
+}
+.background(.ultraThinMaterial)
+}
+private func row(_ text: String, icon: String) -> some View {
+HStack {
+Image(systemName: icon)
+.frame(width: 20)
+.foregroundStyle(.tint)
+Text(text)
+.lineLimit(1)
+Spacer()
+}
+.padding(.horizontal)
+.padding(.vertical, 10)
+}
+private func banner(_ text: String) -> some View {
+Text(text)
+.font(.caption.bold())
+.padding(.horizontal, 14)
+.padding(.vertical, 8)
+.background(.ultraThinMaterial, in: Capsule())
+.padding(.top, 8)
+}
+private func open(_ target: SearchTarget) {
+focused = false
+coordinator.navigate(to: target.homeURL, adMode: settings.adMode)
+}
+private func submit(_ raw: String, target: SearchTarget?) {
+focused = false
+let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+guard !trimmed.isEmpty else { return }
+if let direct = linkURL(from: trimmed) {
+coordinator.navigate(to: direct, adMode: settings.adMode)
+return
+}
+searches.add(trimmed)
+let chosen = target ?? .youtube
+if let url = chosen.searchURL(trimmed) {
+coordinator.navigate(to: url, adMode: settings.adMode)
+}
+}
+private func linkURL(from text: String) -> URL? {
+if text.hasPrefix("http://") || text.hasPrefix("https://") {
+return URL(string: text)
+}
+if text.contains(".") && !text.contains(" ") {
+return URL(string: "https://(text)")
+}
+return nil
+}
+}
+'''
+
+Sources/adless/MediaLibrary.swift
+
+'''swift
+import Foundation
+import Combine
+struct MediaBookmark: Identifiable, Codable, Hashable {
+let id: UUID
+var time: Double
+var label: String
+var createdAt: Date
+init(id: UUID = UUID(), time: Double, label: String, createdAt: Date = Date()) {
+self.id = id
+self.time = time
+self.label = label
+self.createdAt = createdAt
+}
+}
+struct MediaItem: Identifiable, Codable, Hashable {
+let id: UUID
+var title: String
+var relativePath: String
+var playlistID: UUID
+var addedAt: Date
+var fileSize: Int64
+var modificationDate: Date?
+var duration: Double?
+var isFavorite: Bool
+var bookmarks: [MediaBookmark]
+init(
+id: UUID = UUID(),
+title: String,
+relativePath: String,
+playlistID: UUID,
+addedAt: Date = Date(),
+fileSize: Int64 = 0,
+modificationDate: Date? = nil,
+duration: Double? = nil,
+isFavorite: Bool = false,
+bookmarks: [MediaBookmark] = []
+) {
+self.id = id
+self.title = title
+self.relativePath = relativePath
+self.playlistID = playlistID
+self.addedAt = addedAt
+self.fileSize = fileSize
+self.modificationDate = modificationDate
+self.duration = duration
+self.isFavorite = isFavorite
+self.bookmarks = bookmarks
+}
+}
+struct Playlist: Identifiable, Codable, Hashable {
+let id: UUID
+var name: String
+var createdAt: Date
+init(id: UUID = UUID(), name: String, createdAt: Date = Date()) {
+self.id = id
+self.name = name
+self.createdAt = createdAt
+}
+}
+class MediaLibraryStore: ObservableObject {
+@Published var playlists: [Playlist] = []
+@Published var items: [MediaItem] = []
+private let encoder = JSONEncoder()
+private let decoder = JSONDecoder()
+init() {
+load()
+if !playlists.contains(where: { $0.name == "Downloads" }) {
+playlists.insert(Playlist(name: "Downloads"), at: 0)
+save()
+}
+}
+func downloadsFolder() -> URL {
+let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+let dir = docs.appendingPathComponent("Downloads", isDirectory: true)
+try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+return dir
+}
+func subtitlesFolder() -> URL {
+let dir = downloadsFolder().appendingPathComponent("Subtitles", isDirectory: true)
+try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+return dir
+}
+func absoluteURL(for item: MediaItem) -> URL {
+let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+return docs.appendingPathComponent(item.relativePath)
+}
+func playlist(id: UUID) -> Playlist? {
+playlists.first { $0.id == id }
+}
+func createPlaylist(named name: String) {
+let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+guard !trimmed.isEmpty else { return }
+playlists.append(Playlist(name: trimmed))
+save()
+}
+func deletePlaylist(_ playlist: Playlist) {
+clearPlaylist(playlist)
+playlists.removeAll { $0.id == playlist.id }
+save()
+}
+func clearPlaylist(_ playlist: Playlist) {
+let targets = items.filter { $0.playlistID == playlist.id }
+for item in targets {
+try? FileManager.default.removeItem(at: absoluteURL(for: item))
+}
+items.removeAll { $0.playlistID == playlist.id }
+save()
+}
+@discardableResult
+func registerDownloadedFile(at url: URL, title: String, playlist: Playlist) throws -> URL {
+let item = MediaItem(
+title: title,
+relativePath: "Downloads/(url.lastPathComponent)",
+playlistID: playlist.id
+)
+items.insert(item, at: 0)
+save()
+return url
+}
+func importFile(at sourceURL: URL, into playlist: Playlist) async throws -> URL {
+let accessed = sourceURL.startAccessingSecurityScopedResource()
+defer { if accessed { sourceURL.stopAccessingSecurityScopedResource() } }
+let dest = downloadsFolder().appendingPathComponent(sourceURL.lastPathComponent)
+if FileManager.default.fileExists(atPath: dest.path) {
+try FileManager.default.removeItem(at: dest)
+}
+try FileManager.default.copyItem(at: sourceURL, to: dest)
+return try registerDownloadedFile(at: dest, title: dest.deletingPathExtension().lastPathComponent, playlist: playlist)
+}
+private var metadataURL: URL {
+FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+.appendingPathComponent("playlists.json")
+}
+private func load() {
+guard let data = try? Data(contentsOf: metadataURL),
+let state = try? decoder.decode(SavedLibrary.self, from: data) else { return }
+playlists = state.playlists
+items = state.items
+}
+func save() {
+let state = SavedLibrary(playlists: playlists, items: items)
+if let data = try? encoder.encode(state) {
+try? data.write(to: metadataURL)
+}
+}
+private struct SavedLibrary: Codable {
+let playlists: [Playlist]
+let items: [MediaItem]
+}
+}
+'''
+
+Sources/adless/HistoryView.swift
+
+'''swift
+import SwiftUI
+struct HistoryView: View {
+@EnvironmentObject private var history: HistoryStore
+@EnvironmentObject private var coordinator: WebViewCoordinator
+@EnvironmentObject private var settings: SettingsStore
+@EnvironmentObject private var appTab: AppTabStore
+@State private var confirmClearCookies = false
+@State private var banner: String?
+var body: some View {
+NavigationStack {
+List {
+if history.entries.isEmpty {
+Text("No watch history yet.")
+.foregroundStyle(.secondary)
+}
+ForEach(history.entries) { entry in
+Button {
+coordinator.navigate(to: entry.url, adMode: settings.adMode)
+appTab.selectedTab = 0
+} label: {
+VStack(alignment: .leading, spacing: 4) {
+Text(entry.title)
+.font(.headline)
+.lineLimit(2)
+Text(entry.url.absoluteString)
+.font(.caption)
+.foregroundStyle(.secondary)
+.lineLimit(1)
+}
+}
+.swipeActions(edge: .trailing, allowsFullSwipe: true) {
+Button(role: .destructive) {
+history.remove(entry)
+} label: {
+Label("Delete", systemImage: "trash")
+}
+}
+}
+}
+.navigationTitle("History")
+.toolbar {
+ToolbarItem(placement: .topBarTrailing) {
+Menu {
+Button("Clear watch history", role: .destructive) {
+history.clear()
+}
+Button("Clear website cookies", role: .destructive) {
+confirmClearCookies = true
+}
+} label: {
+Image(systemName: "ellipsis.circle")
+}
+}
+}
+.confirmationDialog(
+"Clear cookies?",
+isPresented: $confirmClearCookies,
+titleVisibility: .visible
+) {
+Button("Clear Cookies", role: .destructive) {
+CookieStore.clearCookies {
+showBanner("Cookies cleared")
+}
+}
+} message: {
+Text("Every website sign-in will be logged out. Your watch and search history is kept.")
+}
+.overlay(alignment: .top) {
+if let banner {
+Text(banner)
+.font(.caption.bold())
+.padding(.horizontal, 14)
+.padding(.vertical, 8)
+.background(.ultraThinMaterial, in: Capsule())
+.padding(.top, 8)
+}
+}
+}
+}
+private func showBanner(_ text: String) {
+banner = text
+DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+if banner == text { banner = nil }
+}
+}
+}
+'''
+
+Sources/adless/SettingsView.swift
+
+'''swift
+import SwiftUI
+enum CaptionStyle {
+static let palette: [String: String] = [
+"White": "#FFFFFF",
+"Yellow": "#FFD60A",
+"Cyan": "#64D2FF",
+"Green": "#30D158",
+"Black": "#000000"
+]
+}
+struct CaptionStyleSection: View {
+@AppStorage("ccSizeAuto") private var sizeAuto: Bool = true
+@AppStorage("ccSize") private var size: Double = 18
+@AppStorage("ccFont") private var font: String = "System"
+@AppStorage("ccTextColor") private var textColor: String = "White"
+@AppStorage("ccTextOpacity") private var textOpacity: Double = 1.0
+@AppStorage("ccBgColor") private var bgColor: String = "Black"
+@AppStorage("ccBgOpacity") private var bgOpacity: Double = 0.65
+@AppStorage("ccEdge") private var edge: String = "Shadow"
+@AppStorage("ccSpeakers") private var speakers: Bool = true
+private let colorNames = ["White", "Yellow", "Cyan", "Green", "Black"]
+private let fonts = ["System", "Rounded", "Serif", "Monospaced"]
+var body: some View {
+Section {
+Toggle("Auto size", isOn: $sizeAuto)
+if !sizeAuto {
+VStack(alignment: .leading) {
+Text("Size: (Int(size)) pt")
+Slider(value: $size, in: 12...36, step: 1)
+}
+}
+Picker("Font", selection: $font) {
+ForEach(fonts, id: .self) { Text($0).tag($0) }
+}
+Picker("Text color", selection: $textColor) {
+ForEach(colorNames, id: .self) { Text($0).tag($0) }
+}
+Picker("Background color", selection: $bgColor) {
+ForEach(colorNames, id: .self) { Text($0).tag($0) }
+}
+} header: {
+Text("Caption style")
+} footer: {
+Text("Auto uses the creator's colors when the video has them, otherwise white text on a dim box.")
+}
+}
+}
+struct SettingsView: View {
+@EnvironmentObject private var settings: SettingsStore
+@EnvironmentObject private var searches: SearchStore
+@EnvironmentObject private var history: HistoryStore
+@AppStorage("preferAV1") private var preferAV1: Bool = DeviceInfo.supportsAV1
+@AppStorage("defaultSubtitleLanguage") private var defaultSubtitleLanguage: String = "en"
+@AppStorage("defaultAudioLanguage") private var defaultAudioLanguage: String = "en"
+@State private var confirmClearSearches = false
+@State private var confirmClearHistory = false
+private let defaultLanguages = ["en", "es", "fr", "de", "ja", "ko", "zh"]
+var body: some View {
+NavigationStack {
+Form {
+Section {
+Picker("Ad blocking", selection: $settings.adMode) {
+Text("Block").tag(AdMode.block)
+Text("Speed up 16x").tag(AdMode.speedUp)
+}
+.pickerStyle(.segmented)
+Toggle("Picture-in-Picture", isOn: $settings.pipEnabled)
+Toggle("Unmute on Volume Up", isOn: $settings.unmuteOnVolumeUp)
+} header: {
+Text("Playback")
+} footer: {
+Text("Block: removes ad data from YouTube's player, hides ad banners, skips ads instantly, and blocks ad and tracker requests.\nSpeed up 16x: ads still load, but they are muted, played at 16x speed, and skipped as soon as a skip button appears.\nPicture-in-Picture: a playing video pops out when you leave the app. Unmute: pressing the volume-up button unmutes the video. It can't detect the button while the phone volume is already at maximum.")
+}
+Section {
+Toggle("Prefer AV1", isOn: $preferAV1)
+Picker("Default audio language", selection: $defaultAudioLanguage) {
+ForEach(defaultLanguages, id: .self) { Text($0).tag($0) }
+}
+Picker("Default subtitle language", selection: $defaultSubtitleLanguage) {
+ForEach(defaultLanguages, id: .self) { Text($0).tag($0) }
+}
+} header: {
+Text("Downloads")
+} footer: {
+Text(DeviceInfo.supportsAV1
+? "This phone decodes AV1 in hardware, so downloads can use AV1 (smaller files, and resolutions above 1080p)."
+: "AV1 is unavailable on this phone, so downloads use H.264 (up to 1080p). Default languages apply when a video's selectable tracks are available.")
+}
+CaptionStyleSection()
+Section("Data") {
+Button("Clear watch history ((history.entries.count))", role: .destructive) {
+confirmClearHistory = true
+}
+Button("Clear search history ((searches.recents.count))", role: .destructive) {
+confirmClearSearches = true
+}
+}
+}
+.navigationTitle("Settings")
+.confirmationDialog("Clear watch history?", isPresented: $confirmClearHistory, titleVisibility: .visible) {
+Button("Clear watch history", role: .destructive) { history.clear() }
+}
+.confirmationDialog("Clear search history?", isPresented: $confirmClearSearches, titleVisibility: .visible) {
+Button("Clear search history", role: .destructive) { searches.clear() }
+}
+}
+}
+}
+'''
+
+Sources/adless/PlayerSurface.swift
+
+'''swift
+import SwiftUI
+import AVKit
+struct PlayerSurface: UIViewControllerRepresentable {
+let player: AVPlayer
+let caption: String?
+func makeCoordinator() -> Coordinator {
+Coordinator()
+}
+func makeUIViewController(context: Context) -> AVPlayerViewController {
+let vc = AVPlayerViewController()
+vc.player = player
+vc.allowsPictureInPicturePlayback = true
+vc.showsPlaybackControls = true
+return vc
+}
+func updateUIViewController(_ uiViewController: AVPlayerViewController, context: Context) {
+if uiViewController.player !== player {
+uiViewController.player = player
+}
+}
+class Coordinator {
+let label = UILabel()
+}
+}
+'''
+
+Sources/adless/VLCSurface.swift
+
+'''swift
+import SwiftUI
+import UIKit
+import MobileVLCKit
+class VLCPlayback: NSObject, ObservableObject, VLCMediaPlayerDelegate {
+let player = VLCMediaPlayer()
+var onTick: ((Double, Double) -> Void)?
+var onState: ((Bool) -> Void)?
+var isPlaying: Bool { player.isPlaying }
+override init() {
+super.init()
+player.delegate = self
+}
+func load(_ url: URL) {
+player.media = VLCMedia(url: url)
+}
+func play() {
+player.play()
+}
+func mediaPlayerTimeChanged(_ aNotification: Notification!) {
+let cur = Double(player.time.intValue) / 1000.0
+let total = Double(player.media?.length.intValue ?? 0) / 1000.0
+onTick?(cur, total)
+}
+func mediaPlayerStateChanged(_ aNotification: Notification!) {
+onState?(player.isPlaying)
+}
+}
+struct VLCSurface: UIViewRepresentable {
+let playback: VLCPlayback
+let caption: String?
+func makeCoordinator() -> Coordinator {
+Coordinator()
+}
+func makeUIView(context: Context) -> UIView {
+let view = UIView()
+view.backgroundColor = .black
+playback.player.drawable = view
+return view
+}
+func updateUIView(_ uiView: UIView, context: Context) {}
+class Coordinator {
+let label = UILabel()
+}
+}
+'''
+
+Sources/adless/LocalPlayerView.swift
+
+'''swift
+import SwiftUI
+import AVFoundation
+import Combine
+enum RepeatMode: String, CaseIterable {
+case off
+case repeatOne
+case repeatPlaylist
+}
+enum PlayerError: LocalizedError {
+case unplayable
+var errorDescription: String? {
+"This file is damaged, unsupported, or has no playable media."
+}
+}
+struct LRCLine: Identifiable {
+let id = UUID()
+let time: Double
+let text: String
+}
+enum LRCParser {
+static func parse(url: URL) -> [LRCLine] {
+guard let raw = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+var out: [LRCLine] = []
+let regex = try? NSRegularExpression(pattern: "\(\d+):(\d+(?:\.\d+)?)\")
+for line in raw.components(separatedBy: .newlines) {
+let ns = line as NSString
+if let m = regex?.firstMatch(in: line, range: NSRange(location: 0, length: ns.length)),
+let min = Double(ns.substring(with: m.range(at: 1))),
+let sec = Double(ns.substring(with: m.range(at: 2))) {
+let text = ns.substring(with: m.range(at: 3)).trimmingCharacters(in: .whitespaces)
+out.append(LRCLine(time: min * 60 + sec, text: text))
+}
+}
+return out.sorted { $0.time < $1.time }
+}
+}
+struct Cue {
+let start: Double
+let end: Double
+let text: String
+}
+enum CueParser {
+static func parse(url: URL) -> [Cue] {
+guard let raw = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+var cues: [Cue] = []
+let blocks = raw.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n\n")
+for block in blocks {
+let lines = block.components(separatedBy: "\n").filter { !$0.isEmpty }
+guard let timeLineIdx = lines.firstIndex(where: { $0.contains("-->") }) else { continue }
+let parts = lines[timeLineIdx].components(separatedBy: "-->")
+guard parts.count == 2,
+let start = parseTime(parts[0]),
+let end = parseTime(parts[1]) else { continue }
+let text = lines.dropFirst(timeLineIdx + 1).joined(separator: "\n")
+cues.append(Cue(start: start, end: end, text: text))
+}
+return cues
+}
+private static func parseTime(_ s: String) -> Double? {
+let cleaned = s.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+let parts = cleaned.components(separatedBy: ":")
+guard parts.count == 3,
+let h = Double(parts[0]),
+let m = Double(parts[1]),
+let sec = Double(parts[2]) else { return nil }
+return h * 3600 + m * 60 + sec
+}
+}
+class LocalPlayerViewModel: ObservableObject {
+var lastURL: URL?
+@Published var player = AVPlayer()
+@Published var currentItem: MediaItem?
+@Published var queue: [MediaItem] = []
+@Published var currentIndex: Int = 0
+@Published var repeatMode: RepeatMode = .off
+@Published var textDisplayEnabled: Bool = true
+@Published var playbackError: String?
+@Published var isReady: Bool = false
+@Published var embeddedLyrics: String?
+@Published var lyricLines: [LRCLine] = []
+@Published var activeLyricIndex: Int?
+@Published var currentTime: Double = 0
+@Published var duration: Double = 0
+@Published var cues: [Cue] = []
+@Published var currentCue: String?
+@Published var useVLC: Bool = false
+@Published var vlcPlaying: Bool = false
+@Published var trueDuration: Double?
+@Published var subtitleOptions: [AVMediaSelectionOption] = []
+@Published var selectedSubtitle: AVMediaSelectionOption?
+let vlc = VLCPlayback()
+private var timeObserver: Any?
+private var endObserver: NSObjectProtocol?
+private var statusObservation: NSKeyValueObservation?
+func play(_ items: [MediaItem], startingAt index: Int, library: MediaLibraryStore) {
+queue = items
+currentIndex = index
+guard items.indices.contains(index) else { return }
+let item = items[index]
+currentItem = item
+let url = library.absoluteURL(for: item)
+lastURL = url
+playbackError = nil
+useVLC = false
+let asset = AVURLAsset(url: url)
+let playerItem = AVPlayerItem(asset: asset)
+player.replaceCurrentItem(with: playerItem)
+player.play()
+observePlayback()
+}
+func togglePlayPause() {
+if useVLC {
+if vlc.isPlaying { vlc.player.pause() } else { vlc.play() }
+} else {
+if player.timeControlStatus == .playing { player.pause() } else { player.play() }
+}
+}
+func startVLC(url: URL) {
+player.pause()
+useVLC = true
+vlc.onTick = { [weak self] cur, total in
+DispatchQueue.main.async {
+self?.currentTime = cur
+if total > 0 { self?.duration = total }
+}
+}
+vlc.onState = { [weak self] playing in
+DispatchQueue.main.async { self?.vlcPlaying = playing }
+}
+vlc.load(url)
+vlc.play()
+}
+func vlcToggle() {
+guard let url = lastURL else { return }
+if useVLC {
+vlc.player.stop()
+useVLC = false
+player.play()
+} else {
+startVLC(url: url)
+}
+}
+func playPrevious(library: MediaLibraryStore) {
+let prev = currentIndex - 1
+if queue.indices.contains(prev) {
+play(queue, startingAt: prev, library: library)
+}
+}
+private func observePlayback() {
+if let timeObserver { player.removeTimeObserver(timeObserver) }
+timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main) { [weak self] time in
+guard let self else { return }
+self.currentTime = time.seconds
+if let d = self.player.currentItem?.duration.seconds, d.isFinite {
+self.duration = d
+}
+self.currentCue = self.cues.first { self.currentTime >= $0.start && self.currentTime <= $0.end }?.text
+}
+}
+}
+struct PlayerRequest: Identifiable {
+let id = UUID()
+let items: [MediaItem]
+let startIndex: Int
+}
+struct LocalPlayerView: View {
+@EnvironmentObject private var library: MediaLibraryStore
+@Environment(.dismiss) private var dismiss
+@StateObject private var viewModel = LocalPlayerViewModel()
+let items: [MediaItem]
+let startIndex: Int
+@State private var scrubbing: Bool = false
+@State private var scrubValue: Double = 0
+var body: some View {
+NavigationStack {
+VStack(spacing: 16) {
+if let err = viewModel.playbackError {
+ContentUnavailableView("Cannot play this file", systemImage: "play.slash", description: Text(err))
+} else if viewModel.useVLC {
+VLCSurface(playback: viewModel.vlc, caption: viewModel.currentCue)
+.clipShape(RoundedRectangle(cornerRadius: 12))
+} else {
+PlayerSurface(player: viewModel.player, caption: viewModel.currentCue)
+.clipShape(RoundedRectangle(cornerRadius: 12))
+}
+Slider(
+value: Binding(
+get: { scrubbing ? scrubValue : viewModel.currentTime },
+set: { scrubValue = $0 }
+),
+in: 0...max(viewModel.duration, 1),
+onEditingChanged: { editing in
+scrubbing = editing
+if !editing {
+viewModel.player.seek(to: CMTime(seconds: scrubValue, preferredTimescale: 600))
+}
+}
+)
+HStack(spacing: 24) {
+Button { viewModel.playPrevious(library: library) } label: {
+Image(systemName: "backward.fill")
+}
+Button { viewModel.togglePlayPause() } label: {
+Image(systemName: "playpause.fill")
+.font(.title)
+}
+Button { viewModel.vlcToggle() } label: {
+Text(viewModel.useVLC ? "AVPlayer" : "VLC")
+}
+.buttonStyle(.bordered)
+}
+}
+.padding()
+.navigationTitle(viewModel.currentItem?.title ?? "Now Playing")
+.navigationBarTitleDisplayMode(.inline)
+.toolbar {
+ToolbarItem(placement: .cancellationAction) {
+Button("Close") { dismiss() }
+}
+}
+.onAppear {
+viewModel.play(items, startingAt: startIndex, library: library)
+}
+}
+}
+}
+'''
+
+Sources/adless/LibraryView.swift
+
+'''swift
+import SwiftUI
+import UniformTypeIdentifiers
+struct LibraryView: View {
+@EnvironmentObject private var library: MediaLibraryStore
+@Environment(.scenePhase) private var scenePhase
+@State private var showImporter = false
+@State private var importTarget: Playlist?
+@State private var playerItems: [MediaItem] = []
+@State private var playerStartIndex = 0
+@State private var request: PlayerRequest?
+var body: some View {
+NavigationStack {
+List {
+ForEach(library.playlists) { playlist in
+NavigationLink(value: playlist) {
+Label(playlist.name, systemImage: "music.note.list")
+.badge(library.items.filter { $0.playlistID == playlist.id }.count)
+}
+}
+.onDelete { idxSet in
+for idx in idxSet {
+library.deletePlaylist(library.playlists[idx])
+}
+}
+}
+.navigationTitle("Library")
+.toolbar {
+ToolbarItem(placement: .topBarTrailing) {
+Menu {
+Button("Import audio/video") {
+importTarget = library.playlists.first
+showImporter = true
+}
+Button("New playlist") {
+library.createPlaylist(named: "Playlist (library.playlists.count + 1)")
+}
+} label: {
+Image(systemName: "plus")
+}
+}
+}
+.navigationDestination(for: Playlist.self) { playlist in
+PlaylistDetailView(playlist: playlist) { items, idx in
+request = PlayerRequest(items: items, startIndex: idx)
+}
+}
+.fileImporter(
+isPresented: $showImporter,
+allowedContentTypes: [.audiovisualContent, .audio],
+allowsMultipleSelection: true
+) { result in
+if case .success(let urls) = result, let target = importTarget {
+Task {
+for url in urls {
+_ = try? await library.importFile(at: url, into: target)
+}
+}
+}
+}
+.fullScreenCover(item: $request) { req in
+LocalPlayerView(items: req.items, startIndex: req.startIndex)
+}
+}
+}
+}
+struct PlaylistDetailView: View {
+@EnvironmentObject private var library: MediaLibraryStore
+let playlist: Playlist
+let onPlay: ([MediaItem], Int) -> Void
+@State private var showImporter = false
+@State private var showClearConfirmation = false
+@State private var deleteError: String?
+private var playlistItems: [MediaItem] {
+library.items.filter { $0.playlistID == playlist.id }
+}
+var body: some View {
+List {
+ForEach(Array(playlistItems.enumerated()), id: .element.id) { idx, item in
+Button {
+onPlay(playlistItems, idx)
+} label: {
+VStack(alignment: .leading, spacing: 4) {
+Text(item.title)
+.font(.headline)
+Text(item.relativePath)
+.font(.caption)
+.foregroundStyle(.secondary)
+}
+}
+}
+}
+.navigationTitle(playlist.name)
+.toolbar {
+ToolbarItem(placement: .topBarTrailing) {
+Menu {
+Button("Import files") { showImporter = true }
+Button("Clear Downloads", role: .destructive) { showClearConfirmation = true }
+} label: {
+Image(systemName: "ellipsis.circle")
+}
+}
+}
+.confirmationDialog("Clear all downloads?", isPresented: $showClearConfirmation, titleVisibility: .visible) {
+Button("Clear Downloads", role: .destructive) {
+library.clearPlaylist(playlist)
+}
+} message: {
+Text("This permanently removes every downloaded file in this playlist.")
+}
+.fileImporter(
+isPresented: $showImporter,
+allowedContentTypes: [.audiovisualContent, .audio],
+allowsMultipleSelection: true
+) { result in
+if case .success(let urls) = result {
+Task {
+for url in urls {
+_ = try? await library.importFile(at: url, into: playlist)
+}
+}
+}
+}
+}
+}
+'''
+
+Sources/adless/DownloadService.swift
+
+'''swift
+import Foundation
+import AVFoundation
+import Combine
+import YouTubeKit
+enum DownloadKind: String, CaseIterable, Identifiable {
+case audio = "Audio (M4A)"
+case video = "Video (MP4)"
+var id: String { rawValue }
+}
+enum ServiceError: LocalizedError {
+case failed(String)
+case badLink
+case noStream
+case noTracks
+var errorDescription: String? {
+switch self {
+case .failed(let msg): return msg
+case .badLink: return "That doesn't look like a YouTube link."
+case .noStream: return "No usable stream found."
+case .noTracks: return "YouTubeKit returned 0 formats."
+}
+}
+}
+struct SubtitleChoice: Identifiable, Hashable {
+let id: String
+let languageCode: String
+let languageName: String
+let isTranslated: Bool
+}
+struct AudioChoice: Identifiable, Hashable {
+let id: String
+let displayName: String
+let isDefault: Bool
+let isAutoDubbed: Bool
+let highestKbps: Int
+}
+struct MediaOptions {
+let id: String
+let title: String
+let heights: [Int]
+let audioKbps: [Int]
+let subtitleLanguages: [SubtitleChoice]
+let audioLanguages: [AudioChoice]
+}
+class DownloadService: ObservableObject {
+var library: MediaLibraryStore?
+@Published var isBusy: Bool = false
+@Published var status: String = ""
+@Published var errorText: String?
+@Published var savedFile: URL?
+@Published var progress: Double = 0
+@Published var results: [SearchResult] = []
+@Published var options: MediaOptions?
+@Published var requestedSubtitleLanguage: String?
+@Published var requestedAudioTrackLanguage: String?
+private var loadedResponse: VideoInfosWithDownloadFormatsResponse?
+static func videoID(from input: String) -> String? {
+let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+if trimmed.count == 11 && !trimmed.contains("/") && !trimmed.contains(" ") {
+return trimmed
+}
+guard let url = URL(string: trimmed) else { return nil }
+if url.host?.contains("youtu.be") == true {
+return url.pathComponents.dropFirst().first
+}
+if let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+let v = items.first(where: { $0.name == "v" })?.value {
+return v
+}
+if url.pathComponents.contains("shorts"), let idx = url.pathComponents.firstIndex(of: "shorts") {
+let next = url.pathComponents.index(after: idx)
+if url.pathComponents.indices.contains(next) {
+return url.pathComponents[next]
+}
+}
+return nil
+}
+static func downloadsDirectory() -> URL {
+let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+let dir = docs.appendingPathComponent("Downloads", isDirectory: true)
+try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+return dir
+}
+@MainActor
+func resolve(_ input: String) async {
+isBusy = true
+errorText = nil
+options = nil
+results = []
+defer { isBusy = false }
+if let id = Self.videoID(from: input) {
+status = "Loading video info..."
+do {
+try await prepare(id: id)
+} catch {
+errorText = error.localizedDescription
+}
+return
+}
+status = "Searching: (input)"
+do {
+results = try await YouTubeSearch.search(input)
+status = ""
+} catch {
+errorText = error.localizedDescription
+}
+}
+@MainActor
+private func prepare(id: String) async throws {
+let model = YouTubeModel()
+let resp = try await VideoInfosWithDownloadFormatsResponse.sendThrowingRequest(youtubeModel: model, data: [.query: id])
+loadedResponse = resp
+let videoFormats = resp.downloadFormats.compactMap { $0 as? VideoDownloadFormat }
+let audioFormats = resp.downloadFormats.compactMap { $0 as? AudioOnlyFormat }
+guard !videoFormats.isEmpty || !audioFormats.isEmpty else {
+throw ServiceError.noTracks
+}
+let heights = Array(Set(videoFormats.compactMap(.height))).sorted()
+let kbps = Array(Set(audioFormats.compactMap(.averageBitrate).map { $0 / 1000 })).sorted()
+let subs = resp.videoInfos.captions.map {
+SubtitleChoice(id: $0.languageCode, languageCode: $0.languageCode, languageName: $0.languageName, isTranslated: $0.isTranslated)
+}
+let audios = [AudioChoice(id: "default", displayName: "Original audio", isDefault: true, isAutoDubbed: false, highestKbps: kbps.last ?? 128)]
+options = MediaOptions(
+id: id,
+title: resp.videoInfos.title ?? id,
+heights: heights.isEmpty ? [360, 720, 1080] : heights,
+audioKbps: kbps.isEmpty ? [128] : kbps,
+subtitleLanguages: subs,
+audioLanguages: audios
+)
+status = ""
+}
+@MainActor
+func download(kind: DownloadKind, height: Int?, kbps: Int?, subtitleLanguage: String?, audioTrackLanguage: String?) async {
+guard let resp = loadedResponse, let opts = options else { return }
+isBusy = true
+errorText = nil
+progress = 0
+defer { isBusy = false }
+do {
+let audioFormats = resp.downloadFormats.compactMap { $0 as? AudioOnlyFormat }
+guard let bestAudio = audioFormats.max(by: { ($0.averageBitrate ?? 0) < ($1.averageBitrate ?? 0) }),
+let audioURL = bestAudio.url else {
+throw ServiceError.noStream
+}
+let tempDir = FileManager.default.temporaryDirectory
+let audioTmp = tempDir.appendingPathComponent("audio.m4a")
+try? FileManager.default.removeItem(at: audioTmp)
+status = "Downloading audio..."
+try await fetch(audioURL, to: audioTmp)
+let finalURL: URL
+if kind == .audio {
+finalURL = try finalize(audioTmp, title: opts.title, ext: "m4a")
+} else {
+let videoFormats = resp.downloadFormats.compactMap { $0 as? VideoDownloadFormat }
+let chosenVideo = videoFormats.first { $0.height == height } ?? videoFormats.first
+guard let vFmt = chosenVideo, let videoURL = vFmt.url else {
+throw ServiceError.noStream
+}
+let videoTmp = tempDir.appendingPathComponent("video.mp4")
+let mergedTmp = tempDir.appendingPathComponent("merged.mp4")
+try? FileManager.default.removeItem(at: videoTmp)
+try? FileManager.default.removeItem(at: mergedTmp)
+status = "Downloading video..."
+try await fetch(videoURL, to: videoTmp)
+status = "Merging video & audio..."
+try await merge(video: videoTmp, audio: audioTmp, to: mergedTmp)
+finalURL = try finalize(mergedTmp, title: opts.title, ext: "mp4")
+}
+savedFile = finalURL
+status = "Saved to library (Downloads playlist)"
+} catch {
+errorText = error.localizedDescription
+}
+}
+private func fetch(_ url: URL, to dest: URL) async throws {
+let (tmp, _) = try await URLSession.shared.download(from: url)
+try FileManager.default.moveItem(at: tmp, to: dest)
+}
+private func merge(video: URL, audio: URL, to output: URL) async throws {
+let comp = AVMutableComposition()
+let vAsset = AVURLAsset(url: video)
+let aAsset = AVURLAsset(url: audio)
+guard let vTrack = try await vAsset.loadTracks(withMediaType: .video).first,
+let aTrack = try await aAsset.loadTracks(withMediaType: .audio).first,
+let compV = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
+let compA = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+throw ServiceError.failed("Could not read the downloaded streams.")
+}
+let vDur = try await vAsset.load(.duration)
+let aDur = try await aAsset.load(.duration)
+try compV.insertTimeRange(CMTimeRange(start: .zero, duration: vDur), of: vTrack, at: .zero)
+try compA.insertTimeRange(CMTimeRange(start: .zero, duration: aDur), of: aTrack, at: .zero)
+guard let exporter = AVAssetExportSession(asset: comp, presetName: AVAssetExportPresetPassthrough) else {
+throw ServiceError.failed("Export session failed.")
+}
+exporter.outputURL = output
+exporter.outputFileType = .mp4
+await exporter.export()
+if exporter.status != .completed {
+throw exporter.error ?? ServiceError.failed("The merged MP4 is not playable.")
+}
+}
+private func finalize(_ source: URL, title: String, ext: String) throws -> URL {
+let safeTitle = title.replacingOccurrences(of: "/", with: "-")
+let dest = Self.downloadsDirectory().appendingPathComponent("(safeTitle).(ext)")
+try? FileManager.default.removeItem(at: dest)
+try FileManager.default.moveItem(at: source, to: dest)
+if let lib = library, let dlPlaylist = lib.playlists.first(where: { $0.name == "Downloads" }) {
+try lib.registerDownloadedFile(at: dest, title: safeTitle, playlist: dlPlaylist)
+}
+return dest
+}
+}
+'''
+
+Sources/adless/DownloaderView.swift
+
+'''swift
+import SwiftUI
+struct DownloaderView: View {
+let mode: DownloaderMode
+@EnvironmentObject private var service: DownloadService
+@EnvironmentObject private var coordinator: WebViewCoordinator
+@Environment(.dismiss) private var dismiss
+@State private var input: String = ""
+@FocusState private var fieldFocused: Bool
+@State private var kind: DownloadKind = .video
+@State private var heightIndex: Double = 0
+@State private var audioIndex: Double = 0
+@State private var showMover: Bool = false
+@AppStorage("defaultSubtitleLanguage") private var defaultSubtitleLanguage: String = "en"
+@AppStorage("defaultAudioLanguage") private var defaultAudioLanguage: String = "en"
+@State private var subtitleLanguage: String = ""
+@State private var audioTrackLanguage: String = ""
+var body: some View {
+NavigationStack {
+VStack(spacing: 14) {
+Picker("Format", selection: $kind) {
+ForEach(DownloadKind.allCases) { k in
+Text(k.rawValue).tag(k)
+}
+}
+.pickerStyle(.segmented)
+HStack {
+TextField("Search, YouTube link or Spotify track link", text: $input)
+.textFieldStyle(.roundedBorder)
+.textInputAutocapitalization(.never)
+.autocorrectionDisabled(true)
+.focused($fieldFocused)
+.submitLabel(.search)
+.onSubmit { run() }
+Button {
+run()
+} label: {
+Image(systemName: "arrow.right.circle.fill")
+.font(.title2)
+}
+.disabled(input.trimmingCharacters(in: .whitespaces).isEmpty || service.isBusy)
+}
+if service.isBusy {
+ProgressView(service.status)
+}
+if let err = service.errorText {
+Text(err)
+.font(.caption)
+.foregroundStyle(.red)
+}
+if let opts = service.options {
+optionsCard(opts)
+}
+List(service.results) { item in
+Button {
+input = "youtube.com"
+run()
+} label: {
+VStack(alignment: .leading, spacing: 4) {
+Text(item.title)
+.font(.subheadline.bold())
+.lineLimit(2)
+Text(item.channel)
+.font(.caption)
+.foregroundStyle(.secondary)
+}
+}
+}
+.listStyle(.plain)
+}
+.padding()
+.navigationTitle(mode == .spotify ? "Spotify Downloader" : "Downloader")
+.navigationBarTitleDisplayMode(.inline)
+.toolbar {
+ToolbarItem(placement: .cancellationAction) {
+Button("Close") { dismiss() }
+}
+}
+.onAppear {
+if let url = coordinator.currentURL {
+input = url.absoluteString
+}
+}
+}
+}
+private func run() {
+fieldFocused = false
+let q = input.trimmingCharacters(in: .whitespacesAndNewlines)
+guard !q.isEmpty else { return }
+Task { await service.resolve(q) }
+}
+private func optionsCard(_ opts: MediaOptions) -> some View {
+VStack(alignment: .leading, spacing: 12) {
+Text(opts.title)
+.font(.headline)
+.lineLimit(2)
+if kind == .video && !opts.heights.isEmpty {
+let labels = opts.heights.map { "($0)p" }
+qualitySlider(
+label: "Video quality",
+values: labels,
+index: $heightIndex,
+note: "Lowest step is 144p. Higher steps appear only if this phone can play them."
+)
+} else if !opts.audioKbps.isEmpty {
+let labels = opts.audioKbps.map { "($0) kbps" }
+qualitySlider(
+label: "Audio quality",
+values: labels,
+index: $audioIndex,
+note: "Select audio bitrate."
+)
+}
+Button {
+let hIdx = min(max(0, Int(heightIndex)), max(0, opts.heights.count - 1))
+let aIdx = min(max(0, Int(audioIndex)), max(0, opts.audioKbps.count - 1))
+let chosenH = opts.heights.isEmpty ? nil : opts.heights[hIdx]
+let chosenA = opts.audioKbps.isEmpty ? nil : opts.audioKbps[aIdx]
+Task {
+await service.download(
+kind: kind,
+height: chosenH,
+kbps: chosenA,
+subtitleLanguage: subtitleLanguage.isEmpty ? nil : subtitleLanguage,
+audioTrackLanguage: audioTrackLanguage.isEmpty ? nil : audioTrackLanguage
+)
+}
+} label: {
+Label(kind == .video ? "Download video" : "Download audio", systemImage: "arrow.down.circle.fill")
+.frame(maxWidth: .infinity)
+}
+.buttonStyle(.borderedProminent)
+.disabled(service.isBusy)
+}
+.padding()
+.background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+}
+private func qualitySlider(label: String, values: [String], index: Binding, note: String) -> some View {
+let idx = min(max(0, Int(index.wrappedValue)), max(0, values.count - 1))
+return VStack(alignment: .leading, spacing: 4) {
+HStack {
+Text(label).font(.subheadline.bold())
+Spacer()
+Text(values.indices.contains(idx) ? values[idx] : "").font(.subheadline)
+}
+if values.count > 1 {
+Slider(value: index, in: 0...Double(values.count - 1), step: 1)
+}
+Text(note)
+.font(.caption2)
+.foregroundStyle(.secondary)
+}
+}
+}
+'''
+
+<FollowUp>
+If you'd like, I can also generate the matching **`Package.swift` + `xtool.yml`** configuration file so you can compile and package this recovered project directly with `xtool` again.
+</FollowUp>
